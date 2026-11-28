@@ -100,7 +100,11 @@ const plain = `<!doctype html><html><head><title>Notes on Rivers</title></head><
 
   // ---- An article -------------------------------------------------------------------------
   await open("https://www.example.co.uk/science/tides?ref=home");
-  let clip = await extract({ selectors: ["h2", "img?src", "blockquote p?html", "p:(bad selector"] });
+  // Selector variables arrive as the template names them, and are read the way the extension reads them.
+  let clip = await extract({
+    selectors: ["selector:h2", "selector:img?src", "selectorHtml:blockquote p", "selector:p:(bad selector", "selector:.no-such-thing",
+      "selectorHtml:h2", "selector:article   >\th2", "not a selector"],
+  });
 
   assert.strictEqual(clip.title, "How Tides Work", "the site name is taken off the title");
   assert.strictEqual(clip.url, "https://www.example.co.uk/science/tides?ref=home");
@@ -115,10 +119,17 @@ const plain = `<!doctype html><html><head><title>Notes on Rivers</title></head><
   assert.strictEqual(clip.meta["name:author"], "Jane Doe");
   assert.strictEqual(clip.meta["property:og:site_name"], "Example Science");
   assert.strictEqual(JSON.parse(clip.schema)[0].author.name, "Jane Doe");
-  assert.deepStrictEqual(clip.selectors["h2"], ["Two kinds of tide"]);
-  assert.deepStrictEqual(clip.selectors["img?src"], ["img/diagram (1).png", "pixel.gif"]);
-  assert.deepStrictEqual(clip.selectors["blockquote p?html"], ["<p>Time and tide wait for no one.</p>", "<p>— proverb</p>"]);
-  assert.deepStrictEqual(clip.selectors["p:(bad selector"], [], "a selector that isn't valid CSS matches nothing");
+  assert.deepStrictEqual(clip.selectors["selector:h2"], ["Two kinds of tide"]);
+  assert.deepStrictEqual(clip.selectors["selector:img?src"], ["img/diagram (1).png", "pixel.gif"]);
+  assert.deepStrictEqual(clip.selectors["selectorHtml:blockquote p"], ["<p>Time and tide wait for no one.</p>", "<p>— proverb</p>"]);
+  assert.deepStrictEqual(clip.selectors["selector:p:(bad selector"], [], "a selector that isn't valid CSS matches nothing");
+  assert.deepStrictEqual(clip.selectors["selector:.no-such-thing"], []);
+  assert.deepStrictEqual(clip.selectors["selector:article   >\th2"], clip.selectors["selector:h2"], "runs of white space in a selector count as one space");
+  assert.ok(!("not a selector" in clip.selectors));
+  // HTML matches come with their Markdown, for the template's `markdown` filter.
+  assert.deepStrictEqual(clip.markdown["<p>Time and tide wait for no one.</p>"], "Time and tide wait for no one.");
+  assert.deepStrictEqual(clip.markdown[clip.selectors["selectorHtml:h2"][0]], "## Two kinds of tide", "the matched element itself is converted, not only what is inside it");
+  assert.deepStrictEqual(Object.keys(clip.markdown).length, 3);
 
   const expected = [
     "By Jane Doe",

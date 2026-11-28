@@ -4,10 +4,11 @@ import Foundation
 // {{variables}} and |filters, the same frontmatter, and the same obsidian:// hand-off. A template
 // exported from the Web Clipper extension can be imported here and gives the same note.
 //
-// Written against obsidianmd/obsidian-clipper 1.8.5 and its template engine (knap 0.6.0).
-// What is covered: every preset variable, meta/selector/schema variables, the `??` fallback,
-// {% if %}, {% for %} and {% set %}, and the filters in `ClipFilters`. Filters this file doesn't
-// know are skipped, as the extension does. Interpreter prompts ({{"…"}}) render as nothing.
+// Written against obsidianmd/obsidian-clipper 1.8.5. The templates themselves are rendered by
+// that extension's own template engine, knap, which the app carries with it (see
+// `ClipScriptEngine`). This file is everything around the engine: the template files, the
+// page's variables, the note's properties and name, triggers, and the link that hands a note
+// to Obsidian. Interpreter prompts ({{"…"}}) render as nothing: there is no AI model here.
 
 // MARK: - Template
 
@@ -224,18 +225,21 @@ struct WebClipTemplate: Codable, Identifiable, Equatable {
         return nil
     }
 
-    /// The CSS selectors this template asks the page for ({{selector:…}} and {{selectorHtml:…}}),
-    /// in the form the page script takes them.
+    /// The page elements this template asks for, as the template names them: "selector:h1",
+    /// "selectorHtml:article", "selector:a.more?href". The page script reads them the same way
+    /// the extension does.
     var selectorRequests: [String] {
         let sources = [noteNameFormat, path, noteContentFormat, context] + properties.map(\.value)
+        if let names = ClipScriptEngine.shared?.ask("selectors", ClipEngine.SelectorsRequest(templates: sources), expecting: [String].self) {
+            return names
+        }
+        // Without the engine: the ones written plainly as {{selector:…}}.
         var requests: [String] = []
+        guard let regex = try? NSRegularExpression(pattern: #"\{\{\s*((?:selectorHtml|selector):.+?)\s*(?:\||\?\?|\}\})"#) else { return [] }
         for source in sources {
-            guard let regex = try? NSRegularExpression(pattern: #"\{\{\s*(selectorHtml|selector):(.+?)(\||\?\?|\}\})"#) else { continue }
             let text = source as NSString
             for match in regex.matches(in: source, range: NSRange(location: 0, length: text.length)) {
-                let kind = text.substring(with: match.range(at: 1))
-                let css = text.substring(with: match.range(at: 2)).trimmingCharacters(in: .whitespaces)
-                let request = kind == "selectorHtml" ? css + "?html" : css
+                let request = text.substring(with: match.range(at: 1))
                 if !requests.contains(request) { requests.append(request) }
             }
         }
@@ -249,8 +253,8 @@ struct WebClipTemplate: Codable, Identifiable, Equatable {
 struct ClipContext {
     var page: ClippedPage
     var highlights: [BrowserHighlight] = []
+    /// When the page was clipped. Times are written in the iPad's own time zone.
     var now = Date()
-    var timeZone = TimeZone.current
     /// The notebook open beside the browser, linked from the note when that setting is on.
     var notebookTitle: String?
 }
@@ -263,6 +267,9 @@ struct RenderedClip: Equatable {
     var content: String
     var behavior: WebClipTemplate.Behavior
     var vault: String
+    /// What the template engine had to say about the template: a missing `}}`, a filter given
+    /// something it can't use. The note is still made from whatever could be worked out.
+    var problems: [String] = []
 
     /// The file's text: frontmatter straight followed by the body, as the extension writes it.
     var fullContent: String { frontmatter + content }
@@ -278,22 +285,22 @@ extension WebClipTemplate {
 
     func render(_ context: ClipContext) -> RenderedClip {
         let engine = ClipEngine(context: context)
-        let name = ClipText.sanitizeFileName(engine.render(noteNameFormat))
-        var written = properties.map { property -> Property in
+        let rendered = engine.render([noteNameFormat, path, noteContentFormat] + properties.map(\.value))
+        var written = zip(properties, rendered.outputs.dropFirst(3)).map { property, value -> Property in
             var result = property
-            let value = engine.render(property.value)
-            result.value = ClipFrontmatter.formatted(value, type: property.type, template: property.value, timeZone: context.timeZone)
+            result.value = ClipFrontmatter.formatted(value, type: property.type, template: property.value)
             return result
         }
         if let notebook = context.notebookTitle, !notebook.isEmpty, !written.contains(where: { $0.name == "notebook" }) {
             written.append(Property(name: "notebook", value: ClipText.wikilink(to: notebook), type: "text"))
         }
-        return RenderedClip(noteName: name,
-                            path: engine.render(path).trimmingCharacters(in: .whitespaces),
+        return RenderedClip(noteName: ClipText.sanitizeFileName(rendered.outputs[0]),
+                            path: rendered.outputs[1].trimmingCharacters(in: .whitespaces),
                             frontmatter: ClipFrontmatter.generate(written),
-                            content: engine.render(noteContentFormat),
+                            content: rendered.outputs[2],
                             behavior: behavior,
-                            vault: vault)
+                            vault: vault,
+                            problems: rendered.problems)
     }
 }
 
@@ -383,26 +390,40 @@ enum ObsidianURL {
 
     /// JavaScript's `encodeURIComponent`: everything is escaped except letters, digits and -_.!~*'().
     static func encode(_ text: String) -> String {
-        var allowed = CharacterSet.alphanumerics
-        allowed.insert(charactersIn: "-_.!~*'()")
+        let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()")
         return text.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
     }
 }
 
 // MARK: - Frontmatter
 
+/// The note's properties, written the way the extension writes them (its `formatPropertyValue`
+/// and `generateFrontmatter`).
 enum ClipFrontmatter {
 
-    /// A date or datetime property is put in Obsidian's own format unless the template already
-    /// chose one with `|date:`.
-    static func formatted(_ value: String, type: String, template: String, timeZone: TimeZone) -> String {
-        guard type == "date" || type == "datetime", !template.contains("|date:"),
-              let date = ClipDate.parse(value, timeZone: timeZone) else { return value }
-        return ClipDate.format(date, pattern: type == "date" ? "YYYY-MM-DD" : "YYYY-MM-DDTHH:mm:ssZ", timeZone: timeZone)
+    /// A rendered value made to fit its property's type: a number is reduced to its digits, a
+    /// checkbox to true or false, and a date is put in Obsidian's own format unless the
+    /// template already chose one with `|date:`.
+    static func formatted(_ value: String, type: String, template: String) -> String {
+        switch type {
+        case "number":
+            let digits = value.replacingOccurrences(of: "[^0-9.\\-]", with: "", options: .regularExpression)
+            guard !digits.isEmpty else { return value }
+            return ClipText.leadingNumber(digits).map(ClipText.number) ?? ""
+        case "checkbox":
+            return value.lowercased() == "true" || value == "1" ? "true" : "false"
+        case "date", "datetime":
+            guard !template.contains("|date:"),
+                  let answer = ClipScriptEngine.shared?.ask("formatDate", ClipEngine.DateRequest(value: value, type: type), expecting: ClipEngine.DateAnswer.self)
+            else { return value }
+            return answer.value
+        default:
+            return value
+        }
     }
 
-    /// The YAML block, written exactly the way the extension writes it: text in double quotes,
-    /// lists one item per line, numbers, checkboxes and dates bare, empty values left blank.
+    /// The YAML block: text in double quotes, lists one item per line, numbers, checkboxes and
+    /// dates bare, empty values left blank.
     static func generate(_ properties: [WebClipTemplate.Property]) -> String {
         guard !properties.isEmpty else { return "" }
         var out = "---\n"
@@ -410,12 +431,11 @@ enum ClipFrontmatter {
             out += key(property.name) + ":"
             switch property.type {
             case "multitext":
-                let items = listItems(property.value)
                 out += "\n"
-                for item in items { out += "  - \"\(escapeQuotes(item))\"\n" }
+                for item in listItems(property.value) { out += "  - \"\(escapeQuotes(item))\"\n" }
             case "number":
                 let digits = property.value.replacingOccurrences(of: "[^0-9.\\-]", with: "", options: .regularExpression)
-                if let number = Double(digits) { out += " \(ClipText.number(number))\n" } else { out += "\n" }
+                if let number = ClipText.leadingNumber(digits) { out += " \(ClipText.number(number))\n" } else { out += "\n" }
             case "checkbox":
                 out += " \(property.value == "true")\n"
             case "date", "datetime":
@@ -436,31 +456,27 @@ enum ClipFrontmatter {
         return name.contains("\"") ? "'" + name.replacingOccurrences(of: "'", with: "''") + "'" : "\"" + name + "\""
     }
 
-    /// A list value: a JSON array, or text split at commas that aren't inside a [[wikilink]].
+    /// A list value: a JSON array of strings, or text split at commas that aren't inside a [[wikilink]].
     private static func listItems(_ value: String) -> [String] {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         var items: [String]
-        if trimmed.hasPrefix("[\""), trimmed.hasSuffix("\"]"), let parsed = ClipText.array(trimmed) {
-            items = parsed
-        } else {
-            items = []
-            var current = ""
-            var depth = 0
-            let characters = Array(value)
-            var index = 0
-            while index < characters.count {
-                let character = characters[index]
-                if character == "[", index + 1 < characters.count, characters[index + 1] == "[" { depth += 1 }
-                if character == "]", index + 1 < characters.count, characters[index + 1] == "]", depth > 0 { depth -= 1 }
-                if character == ",", depth == 0 {
-                    items.append(current)
-                    current = ""
-                } else {
-                    current.append(character)
-                }
-                index += 1
+        if trimmed.hasPrefix("[\""), trimmed.hasSuffix("\"]") {
+            if let parsed = (try? JSONSerialization.jsonObject(with: Data(trimmed.utf8))) as? [Any] {
+                items = parsed.map(ClipText.string)
+            } else {
+                items = value.components(separatedBy: ",")
             }
-            items.append(current)
+        } else if let comma = try? NSRegularExpression(pattern: #",(?![^\[]*\]\])"#) {
+            let text = value as NSString
+            items = []
+            var from = 0
+            for match in comma.matches(in: value, range: NSRange(location: 0, length: text.length)) {
+                items.append(text.substring(with: NSRange(location: from, length: match.range.location - from)))
+                from = match.range.location + match.range.length
+            }
+            items.append(text.substring(from: from))
+        } else {
+            items = [value]
         }
         return items.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
@@ -470,17 +486,17 @@ enum ClipFrontmatter {
     }
 }
 
-// MARK: - Small text helpers shared by the engine and the filters
+// MARK: - Small text helpers
 
 enum ClipText {
 
-    /// The extension's rule for note names (its "other systems" branch, which is the strictest
-    /// one that doesn't depend on being Windows): characters Obsidian or the file system can't
-    /// take are dropped, not replaced.
+    /// The extension's rule for note names. It has one rule per kind of computer; this is the
+    /// strictest one, so a note made on the iPad can be opened wherever the vault syncs to:
+    /// characters Obsidian or a file system can't take are dropped, not replaced.
     static func sanitizeFileName(_ name: String) -> String {
         var result = name.replacingOccurrences(of: #"[#|\^\[\]]"#, with: "", options: .regularExpression)
         result = result.replacingOccurrences(of: #"[<>:"/\\|?*\x00-\x1F]"#, with: "", options: .regularExpression)
-        result = result.replacingOccurrences(of: #"^\.+"#, with: "", options: .regularExpression)
+        if result.hasPrefix(".") { result = "_" + result.dropFirst() }
         result = String(result.trimmingCharacters(in: .whitespacesAndNewlines).prefix(245))
         return result.isEmpty ? "Untitled" : result
     }
@@ -493,9 +509,10 @@ enum ClipText {
     }
 
     /// The site's registrable name: the last two parts of the host, or three for hosts such as
-    /// example.co.uk.
+    /// example.co.uk. A numeric address or "localhost" is given whole.
     static func domain(of url: String) -> String {
         guard let host = URL(string: url)?.host?.lowercased() else { return "" }
+        if host == "localhost" || host.range(of: #"^(\d{1,3}\.){3}\d{1,3}$"#, options: .regularExpression) != nil { return host }
         let parts = host.split(separator: ".").map(String.init)
         guard parts.count > 2 else { return host }
         let lastTwo = parts.suffix(2).joined(separator: ".")
@@ -503,21 +520,7 @@ enum ClipText {
         return parts.suffix(take).joined(separator: ".")
     }
 
-    /// A JSON array of strings, as filters pass lists to each other.
-    static func array(_ json: String) -> [String]? {
-        guard let data = json.data(using: .utf8),
-              let values = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else { return nil }
-        return values.map(string)
-    }
-
-    static func json(_ value: Any) -> String {
-        guard JSONSerialization.isValidJSONObject(value),
-              let data = try? JSONSerialization.data(withJSONObject: value),
-              let text = String(data: data, encoding: .utf8) else { return "" }
-        return text.replacingOccurrences(of: "\\/", with: "/")
-    }
-
-    /// Any JSON value as the text a template would show for it.
+    /// Any JSON value as text.
     static func string(_ value: Any) -> String {
         switch value {
         case let text as String: return text
@@ -527,7 +530,9 @@ enum ClipText {
             if storage == "c" || storage == "B" { return number.boolValue ? "true" : "false" }
             return ClipText.number(number.doubleValue)
         case is NSNull: return ""
-        default: return json(value)
+        default:
+            guard JSONSerialization.isValidJSONObject(value), let data = try? JSONSerialization.data(withJSONObject: value) else { return "" }
+            return String(decoding: data, as: UTF8.self)
         }
     }
 
@@ -540,166 +545,41 @@ enum ClipText {
         if text.hasSuffix(".") { text.removeLast() }
         return text
     }
-}
 
-// MARK: - Dates (Day.js format tokens, as the extension uses)
-
-enum ClipDate {
-
-    private static let tokens = ["YYYY", "YY", "MMMM", "MMM", "MM", "M", "DD", "D", "dddd", "ddd", "HH", "H", "hh", "h",
-                                 "mm", "m", "ss", "s", "SSS", "ZZ", "Z", "A", "a", "X", "x"]
-
-    /// Formats a date with Day.js tokens: YYYY-MM-DD, HH:mm, MMMM D, [literal text]…
-    static func format(_ date: Date, pattern: String, timeZone: TimeZone = .current) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second, .nanosecond, .weekday], from: date)
-        let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-        let days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-        let year = parts.year ?? 0, month = parts.month ?? 1, day = parts.day ?? 1
-        let hour = parts.hour ?? 0, minute = parts.minute ?? 0, second = parts.second ?? 0
-        let offset = timeZone.secondsFromGMT(for: date)
-        let offsetText = { (separator: String) -> String in
-            let total = abs(offset) / 60
-            return (offset < 0 ? "-" : "+") + String(format: "%02d", total / 60) + separator + String(format: "%02d", total % 60)
-        }
-        func two(_ value: Int) -> String { String(format: "%02d", value) }
-
-        var out = ""
-        let characters = Array(pattern)
-        var index = 0
-        while index < characters.count {
-            if characters[index] == "[", let close = characters[index...].firstIndex(of: "]") {
-                out += String(characters[(index + 1)..<close])
-                index = close + 1
-                continue
-            }
-            let rest = String(characters[index...])
-            guard let token = tokens.first(where: { rest.hasPrefix($0) }) else {
-                out.append(characters[index])
-                index += 1
-                continue
-            }
-            switch token {
-            case "YYYY": out += String(format: "%04d", year)
-            case "YY": out += two(year % 100)
-            case "MMMM": out += months[month - 1]
-            case "MMM": out += String(months[month - 1].prefix(3))
-            case "MM": out += two(month)
-            case "M": out += String(month)
-            case "DD": out += two(day)
-            case "D": out += String(day)
-            case "dddd": out += days[(parts.weekday ?? 1) - 1]
-            case "ddd": out += String(days[(parts.weekday ?? 1) - 1].prefix(3))
-            case "HH": out += two(hour)
-            case "H": out += String(hour)
-            case "hh": out += two(hour % 12 == 0 ? 12 : hour % 12)
-            case "h": out += String(hour % 12 == 0 ? 12 : hour % 12)
-            case "mm": out += two(minute)
-            case "m": out += String(minute)
-            case "ss": out += two(second)
-            case "s": out += String(second)
-            case "SSS": out += String(format: "%03d", (parts.nanosecond ?? 0) / 1_000_000)
-            case "ZZ": out += offsetText("")
-            case "Z": out += offsetText(":")
-            case "A": out += hour < 12 ? "AM" : "PM"
-            case "a": out += hour < 12 ? "am" : "pm"
-            case "X": out += String(Int(date.timeIntervalSince1970))
-            case "x": out += String(Int(date.timeIntervalSince1970 * 1000))
-            default: break
-            }
-            index += token.count
-        }
-        return out
+    /// The number text starts with, read the way JavaScript's `parseFloat` reads it: "12.50" is
+    /// 12.5, "3.4.5" is 3.4, and "-" or "." is no number at all.
+    static func leadingNumber(_ text: String) -> Double? {
+        guard let range = text.range(of: #"^-?(\d+\.?\d*|\.\d+)"#, options: .regularExpression) else { return nil }
+        return Double(text[range].hasSuffix(".") ? String(text[range].dropLast()) : String(text[range]))
     }
 
-    /// Reads the kinds of dates pages give: ISO 8601 with or without a time or zone, and the
-    /// common written forms. A date with no zone is taken as local time.
-    static func parse(_ text: String, timeZone: TimeZone = .current) -> Date? {
-        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty else { return nil }
-
-        let iso = ISO8601DateFormatter()
-        for options: ISO8601DateFormatter.Options in [[.withInternetDateTime, .withFractionalSeconds], [.withInternetDateTime]] {
-            iso.formatOptions = options
-            if let date = iso.date(from: value) { return date }
-        }
+    /// "2026-11-28T14:05:09-08:00": the moment a page was clipped, as {{date}} and {{time}} give it.
+    static func stamp(_ date: Date, timeZone: TimeZone = .current) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
         formatter.timeZone = timeZone
-        for pattern in ["yyyy-MM-dd'T'HH:mm:ssZZZZZ", "yyyy-MM-dd'T'HH:mm:ss.SSS", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm",
-                        "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd", "yyyy/MM/dd", "yyyyMMdd",
-                        "MMMM d, yyyy", "MMM d, yyyy", "d MMMM yyyy", "d MMM yyyy", "MM/dd/yyyy",
-                        "EEE, dd MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm:ss zzz"] {
-            formatter.dateFormat = pattern
-            if let date = formatter.date(from: value) { return date }
-        }
-        return nil
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ssxxx"
+        return formatter.string(from: date)
     }
 }
 
 // MARK: - schema.org data
 
-/// The page's JSON-LD, for {{schema:…}} variables and schema: triggers.
+/// The page's JSON-LD, for `schema:` triggers. ({{schema:…}} variables are worked out by the
+/// template engine.)
 struct ClipSchema {
     let items: [[String: Any]]
 
     init(json: String) {
         let parsed = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [Any] ?? []
-        items = parsed.compactMap { $0 as? [String: Any] }
+        items = parsed.flatMap { ($0 as? [Any]) ?? [$0] }.compactMap { $0 as? [String: Any] }
     }
 
-    private func items(ofType type: String?) -> [[String: Any]] {
-        guard let type else { return items }
-        return items.filter { item in
-            if let one = item["@type"] as? String { return one == type }
-            return (item["@type"] as? [Any])?.contains { ($0 as? String) == type } ?? false
-        }
-    }
-
-    /// "@Recipe:name", "@Article:author.name", "author[*].name", "image[0]".
-    func value(_ spec: String) -> String {
-        var type: String?
-        var path = spec.trimmingCharacters(in: .whitespaces)
-        if path.hasPrefix("@") {
-            let pieces = path.dropFirst().split(separator: ":", maxSplits: 1).map(String.init)
-            type = pieces.first
-            path = pieces.count > 1 ? pieces[1] : ""
-        }
-        for item in items(ofType: type) {
-            if let found = resolve(path, in: item) { return ClipText.string(found) }
-        }
-        return ""
-    }
-
-    private func resolve(_ path: String, in root: Any) -> Any? {
-        guard !path.isEmpty else { return root }
-        var current: Any = root
-        // "author[*].name" → author, [*], name
-        let steps = path.replacingOccurrences(of: "[", with: ".[").split(separator: ".").map(String.init)
-        for (position, step) in steps.enumerated() {
-            if step == "[*]" {
-                guard let list = current as? [Any] else { return nil }
-                let rest = steps[(position + 1)...].joined(separator: ".").replacingOccurrences(of: ".[", with: "[")
-                return list.compactMap { resolve(rest, in: $0) }
-            }
-            if step.hasPrefix("["), step.hasSuffix("]"), let index = Int(step.dropFirst().dropLast()) {
-                guard let list = current as? [Any], list.indices.contains(index) else { return nil }
-                current = list[index]
-            } else if let object = current as? [String: Any], let next = object[step] {
-                current = next
-            } else if let list = current as? [Any], let first = list.first as? [String: Any], let next = first[step] {
-                current = next // "author.name" where author is a list: take the first
-            } else {
-                return nil
-            }
-        }
-        return current
-    }
-
-    /// "schema:@Recipe", "schema:@Recipe.name", "schema:@Recipe.name=Cookie".
+    /// "schema:@Recipe", "schema:@Recipe.name", "schema:@Recipe.name=Cookie", as the extension
+    /// reads them: the type must be one of the item's types, and a value must match exactly.
     func matches(trigger: String) -> Bool {
-        guard let regex = try? NSRegularExpression(pattern: #"schema:(@\w+)?(?:\.(.+?))?(?:=(.+))?$"#),
+        guard let regex = try? NSRegularExpression(pattern: #"^schema:(@\w+)?(?:\.(.+?))?(?:=(.+))?$"#),
               let match = regex.firstMatch(in: trigger, range: NSRange(trigger.startIndex..., in: trigger)) else { return false }
         func group(_ index: Int) -> String? {
             Range(match.range(at: index), in: trigger).map { String(trigger[$0]) }
@@ -708,13 +588,24 @@ struct ClipSchema {
         let key = group(2)
         let expected = group(3)
         guard type != nil || key != nil else { return false }
-        for item in items(ofType: type) {
+
+        for item in items {
+            if let type {
+                let types = (item["@type"] as? [Any]) ?? [item["@type"] as Any]
+                guard types.contains(where: { ($0 as? String) == type }) else { continue }
+            }
             guard let key else { return true }
-            guard let actual = resolve(key, in: item) else { continue }
-            guard let expected else { return true }
-            if let list = actual as? [Any] {
-                if list.contains(where: { ClipText.string($0) == expected }) { return true }
-            } else if ClipText.string(actual) == expected {
+            var value: Any? = item
+            for step in key.components(separatedBy: ".") {
+                value = (value as? [String: Any])?[step]
+            }
+            if let expected {
+                if let list = value as? [Any] {
+                    if list.contains(where: { ($0 as? String) == expected }) { return true }
+                } else if (value as? String) == expected {
+                    return true
+                }
+            } else if value != nil {
                 return true
             }
         }
@@ -724,268 +615,123 @@ struct ClipSchema {
 
 // MARK: - The template engine
 
-/// Renders one template string: {{variables|with|filters}}, `??` fallbacks, {# comments #},
-/// and {% if %} / {% for %} / {% set %}.
+/// Renders a template's texts for one page: {{variables|with|filters}}, `??` fallbacks,
+/// {# comments #} and {% if %} / {% for %} / {% set %}.
+///
+/// The rendering itself is done by Obsidian Web Clipper's own template engine (see
+/// `ClipScriptEngine`), so a template behaves here as it does in the extension. This type's
+/// part is to say what the page's variables are.
 struct ClipEngine {
     let context: ClipContext
-    private let presets: [String: String]
-    private let schema: ClipSchema
+    /// The variables a template can name, as the extension defines them.
+    let variables: [String: String]
+
+    struct RenderRequest: Encodable {
+        var templates: [String]
+        var variables: [String: String]
+        var url: String
+        /// What each {{selector:…}} the template uses matched in the page.
+        var selectors: [String: [String]]
+        /// The page's schema.org data, as JSON text.
+        var schema: String
+        /// HTML the page has already turned into Markdown, for the `markdown` filter.
+        var markdown: [String: String]
+    }
+
+    struct RenderAnswer: Decodable {
+        var outputs: [String]
+        var problems: [[String]]
+    }
+
+    struct SelectorsRequest: Encodable {
+        var templates: [String]
+    }
+
+    struct DateRequest: Encodable {
+        var value: String
+        var type: String
+    }
+
+    struct DateAnswer: Decodable {
+        var value: String
+    }
 
     init(context: ClipContext) {
         self.context = context
-        schema = ClipSchema(json: context.page.schema)
         let page = context.page
-        let stamp = ClipDate.format(context.now, pattern: "YYYY-MM-DDTHH:mm:ssZ", timeZone: context.timeZone)
+        let stamp = ClipText.stamp(context.now)
         // The address without a "scroll to text" fragment, as the extension reports it.
         let url = page.url.replacingOccurrences(of: #"#:~:text=[^&]+(&|$)"#, with: "", options: .regularExpression)
         let iso = ISO8601DateFormatter()
-        let highlights = context.highlights.map { ["text": $0.text, "timestamp": iso.string(from: $0.created)] }
-        presets = [
-            "title": page.title,
-            "url": url,
-            "content": page.selection.isEmpty ? page.content : page.selection,
-            "contentHtml": page.selectionHtml.isEmpty ? page.contentHtml : page.selectionHtml,
-            "fullHtml": page.contentHtml,
-            "selection": page.selection,
-            "selectionHtml": page.selectionHtml,
+        struct Highlight: Encodable {
+            var text: String
+            var timestamp: String
+        }
+        let highlights = context.highlights.map { Highlight(text: $0.text, timestamp: iso.string(from: $0.created)) }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        var variables = [
+            "title": trimmed(page.title),
+            "url": trimmed(url),
+            "content": trimmed(page.selection.isEmpty ? page.content : page.selection),
+            "contentHtml": trimmed(page.selectionHtml.isEmpty ? page.contentHtml : page.selectionHtml),
+            "fullHtml": trimmed(page.contentHtml),
+            "selection": trimmed(page.selection),
+            "selectionHtml": trimmed(page.selectionHtml),
             "date": stamp,
             "time": stamp,
-            "author": page.author,
-            "description": page.description,
+            "author": trimmed(page.author),
+            "description": trimmed(page.description),
             "domain": ClipText.domain(of: url),
             "favicon": page.favicon,
             "image": page.image,
-            "language": page.language,
-            "published": page.published.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? "",
-            "site": page.site,
+            "language": trimmed(page.language),
+            "published": page.published.split(separator: ",").first.map { trimmed(String($0)) } ?? "",
+            "site": trimmed(page.site),
             "words": String(page.words),
-            "noteName": ClipText.sanitizeFileName(page.title),
-            "highlights": highlights.isEmpty ? "" : ClipText.json(highlights),
-            // The Interpreter (AI) isn't part of BelloBook's clipper.
-            "model": "", "modelId": "", "modelProvider": "",
+            "noteName": trimmed(ClipText.sanitizeFileName(page.title)),
+            "highlights": highlights.isEmpty ? "" : ((try? encoder.encode(highlights)).map { String(decoding: $0, as: UTF8.self) } ?? ""),
         ]
+        // <meta name="description"> is {{meta:name:description}}.
+        for (key, value) in page.meta { variables["meta:" + key] = value }
+        self.variables = variables
+    }
+
+    /// Several templates rendered for the same page: a note's name, folder, body and properties.
+    func render(_ templates: [String]) -> (outputs: [String], problems: [String]) {
+        let page = context.page
+        var markdown = page.markdown
+        for (html, text) in [(page.contentHtml, page.content), (page.selectionHtml, page.selection)] where !html.isEmpty {
+            markdown[html.trimmingCharacters(in: .whitespacesAndNewlines)] = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let request = RenderRequest(templates: templates, variables: variables, url: variables["url"] ?? "",
+                                    selectors: page.selectors, schema: page.schema, markdown: markdown)
+        if let answer = ClipScriptEngine.shared?.ask("render", request, expecting: RenderAnswer.self), answer.outputs.count == templates.count {
+            var problems: [String] = []
+            for problem in answer.problems.joined() where !problems.contains(problem) { problems.append(problem) }
+            return (answer.outputs, problems)
+        }
+        return (templates.map(plain), ["The template engine couldn't be started, so filters and {% … %} logic were left out."])
     }
 
     func render(_ template: String) -> String {
-        var scope: [String: String] = [:]
-        return render(Self.parse(template), scope: &scope)
+        render([template]).outputs[0]
     }
 
-    // MARK: Parsing
-
-    private indirect enum Node {
-        case text(String)
-        case output(String)
-        case set(name: String, expression: String)
-        case branch([(condition: String?, body: [Node])])
-        case loop(variable: String, expression: String, body: [Node])
-    }
-
-    private enum Token {
-        case text(String)
-        case output(String)
-        case tag(String)
-    }
-
-    private static func tokenize(_ template: String) -> [Token] {
-        var tokens: [Token] = []
-        let characters = Array(template)
-        var index = 0
-        var text = ""
-        func closing(_ end: [Character], from start: Int) -> Int? {
-            var quote: Character?
-            var position = start
-            while position < characters.count - 1 {
-                let character = characters[position]
-                if let open = quote {
-                    if character == "\\" { position += 1 } else if character == open { quote = nil }
-                } else if character == "\"" || character == "'" {
-                    quote = character
-                } else if character == end[0], characters[position + 1] == end[1] {
-                    return position
-                }
-                position += 1
-            }
-            return nil
-        }
-        while index < characters.count {
-            if characters[index] == "{", index + 1 < characters.count {
-                let next = characters[index + 1]
-                let end: [Character]? = next == "{" ? ["}", "}"] : next == "%" ? ["%", "}"] : next == "#" ? ["#", "}"] : nil
-                if let end, let close = closing(end, from: index + 2) {
-                    if !text.isEmpty { tokens.append(.text(text)); text = "" }
-                    let inner = String(characters[(index + 2)..<close]).trimmingCharacters(in: .whitespacesAndNewlines)
-                    if next == "{" { tokens.append(.output(inner)) } else if next == "%" { tokens.append(.tag(inner)) }
-                    index = close + 2
-                    continue
-                }
-            }
-            text.append(characters[index])
-            index += 1
-        }
-        if !text.isEmpty { tokens.append(.text(text)) }
-        return tokens
-    }
-
-    private static func parse(_ template: String) -> [Node] {
-        var tokens = tokenize(template)[...]
-        return parseNodes(&tokens, until: [])
-    }
-
-    /// Reads nodes up to (not including) a tag whose first word is in `until`.
-    private static func parseNodes(_ tokens: inout ArraySlice<Token>, until: Set<String>) -> [Node] {
-        var nodes: [Node] = []
-        while let token = tokens.first {
-            switch token {
-            case .text(let value):
-                tokens.removeFirst()
-                nodes.append(.text(value))
-            case .output(let expression):
-                tokens.removeFirst()
-                nodes.append(.output(expression))
-            case .tag(let tag):
-                let word = tag.split(separator: " ").first.map(String.init) ?? ""
-                if until.contains(word) { return nodes }
-                tokens.removeFirst()
-                let rest = String(tag.dropFirst(word.count)).trimmingCharacters(in: .whitespaces)
-                switch word {
-                case "set":
-                    let pieces = rest.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
-                    if pieces.count == 2 { nodes.append(.set(name: pieces[0], expression: pieces[1])) }
-                case "if":
-                    var branches: [(condition: String?, body: [Node])] = []
-                    var condition: String? = rest
-                    while true {
-                        let body = parseNodes(&tokens, until: ["elseif", "elif", "else", "endif"])
-                        branches.append((condition, body))
-                        guard case .tag(let closing)? = tokens.first else { break }
-                        tokens.removeFirst()
-                        let closingWord = closing.split(separator: " ").first.map(String.init) ?? ""
-                        if closingWord == "endif" { break }
-                        condition = closingWord == "else" ? nil
-                            : String(closing.dropFirst(closingWord.count)).trimmingCharacters(in: .whitespaces)
-                    }
-                    nodes.append(.branch(branches))
-                case "for":
-                    // for item in expression
-                    let pieces = rest.components(separatedBy: " in ")
-                    let body = parseNodes(&tokens, until: ["endfor"])
-                    if case .tag? = tokens.first { tokens.removeFirst() }
-                    if pieces.count >= 2 {
-                        nodes.append(.loop(variable: pieces[0].trimmingCharacters(in: .whitespaces),
-                                           expression: pieces[1...].joined(separator: " in ").trimmingCharacters(in: .whitespaces), body: body))
-                    }
-                default:
-                    break // a tag this engine doesn't know: left out
-                }
-            }
-        }
-        return nodes
-    }
-
-    // MARK: Evaluating
-
-    private func render(_ nodes: [Node], scope: inout [String: String]) -> String {
+    /// The fallback when the engine can't run: each {{variable}} is filled in as it is, and
+    /// anything more than that is left out.
+    private func plain(_ template: String) -> String {
+        let stripped = template.replacingOccurrences(of: #"\{#[\s\S]*?#\}|\{%[\s\S]*?%\}"#, with: "", options: .regularExpression)
+        guard let regex = try? NSRegularExpression(pattern: #"\{\{\s*([^|}\s]+)[^}]*\}\}"#) else { return stripped }
+        let text = stripped as NSString
         var out = ""
-        for node in nodes {
-            switch node {
-            case .text(let value):
-                out += value
-            case .output(let expression):
-                out += evaluate(expression, scope: scope)
-            case .set(let name, let expression):
-                scope[name] = evaluate(expression, scope: scope)
-            case .branch(let branches):
-                for branch in branches {
-                    if let condition = branch.condition, !isTrue(condition, scope: scope) { continue }
-                    out += render(branch.body, scope: &scope)
-                    break
-                }
-            case .loop(let variable, let expression, let body):
-                let value = evaluate(expression, scope: scope)
-                let items = ((try? JSONSerialization.jsonObject(with: Data(value.utf8))) as? [Any]) ?? (value.isEmpty ? [] : [value])
-                for (position, item) in items.enumerated() {
-                    var inner = scope
-                    inner[variable] = ClipText.string(item)
-                    inner["loop.index"] = String(position + 1)
-                    inner["loop.index0"] = String(position)
-                    inner["loop.first"] = position == 0 ? "true" : ""
-                    inner["loop.last"] = position == items.count - 1 ? "true" : ""
-                    inner["loop.length"] = String(items.count)
-                    out += render(body, scope: &inner)
-                }
-            }
+        var from = 0
+        for match in regex.matches(in: stripped, range: NSRange(location: 0, length: text.length)) {
+            out += text.substring(with: NSRange(location: from, length: match.range.location - from))
+            out += variables[text.substring(with: match.range(at: 1))] ?? ""
+            from = match.range.location + match.range.length
         }
-        return out
-    }
-
-    /// `a == "b"`, `a != b`, `not a`, `a and b`, `a or b`, or just `a` (true when it isn't empty).
-    private func isTrue(_ condition: String, scope: [String: String]) -> Bool {
-        let text = condition.trimmingCharacters(in: .whitespaces)
-        if let range = text.range(of: " or ") {
-            return isTrue(String(text[..<range.lowerBound]), scope: scope) || isTrue(String(text[range.upperBound...]), scope: scope)
-        }
-        if let range = text.range(of: " and ") {
-            return isTrue(String(text[..<range.lowerBound]), scope: scope) && isTrue(String(text[range.upperBound...]), scope: scope)
-        }
-        if text.hasPrefix("not ") { return !isTrue(String(text.dropFirst(4)), scope: scope) }
-        for (symbol, wantsEqual) in [("!=", false), ("==", true)] {
-            if let range = text.range(of: symbol) {
-                let left = evaluate(String(text[..<range.lowerBound]), scope: scope, literals: true)
-                let right = evaluate(String(text[range.upperBound...]), scope: scope, literals: true)
-                return (left == right) == wantsEqual
-            }
-        }
-        let value = evaluate(text, scope: scope)
-        return !value.isEmpty && value != "false" && value != "0" && value != "[]" && value != "{}"
-    }
-
-    /// One {{…}}: alternatives separated by `??`, each a value followed by filters. The first
-    /// alternative that isn't empty is the result.
-    private func evaluate(_ expression: String, scope: [String: String], literals: Bool = false) -> String {
-        let alternatives = ClipFilters.split(expression, at: "??")
-        for (position, alternative) in alternatives.enumerated() {
-            var parts = ClipFilters.split(alternative, at: "|")
-            guard !parts.isEmpty else { continue }
-            let primary = parts.removeFirst().trimmingCharacters(in: .whitespaces)
-            // A quoted string is a literal as a fallback or in a comparison. On its own it is an
-            // Interpreter prompt, which BelloBook has no model to answer.
-            var value = lookup(primary, scope: scope, quotedIsLiteral: literals || position > 0)
-            for filter in parts {
-                value = ClipFilters.apply(filter.trimmingCharacters(in: .whitespaces), to: value, context: context)
-            }
-            if !value.isEmpty { return value }
-        }
-        return ""
-    }
-
-    private func lookup(_ name: String, scope: [String: String], quotedIsLiteral: Bool) -> String {
-        if let quoted = ClipFilters.unquote(name) { return quotedIsLiteral ? quoted : "" }
-        if quotedIsLiteral, Double(name) != nil { return name }
-        if let value = scope[name] { return value }
-        // item.property on a loop variable that holds an object
-        if let dot = name.firstIndex(of: "."), let base = scope[String(name[..<dot])],
-           let object = (try? JSONSerialization.jsonObject(with: Data(base.utf8))) as? [String: Any],
-           let found = object[String(name[name.index(after: dot)...])] {
-            return ClipText.string(found)
-        }
-        if let value = presets[name] { return value }
-        if name.hasPrefix("meta:") {
-            return context.page.meta[String(name.dropFirst(5))] ?? ""
-        }
-        if name.hasPrefix("selectorHtml:") {
-            return joined(context.page.selectors[name.dropFirst("selectorHtml:".count).trimmingCharacters(in: .whitespaces) + "?html"])
-        }
-        if name.hasPrefix("selector:") {
-            return joined(context.page.selectors[name.dropFirst("selector:".count).trimmingCharacters(in: .whitespaces)])
-        }
-        if name.hasPrefix("schema:") { return schema.value(String(name.dropFirst(7))) }
-        return ""
-    }
-
-    /// One match is the text itself; several are a list.
-    private func joined(_ matches: [String]?) -> String {
-        guard let matches, !matches.isEmpty else { return "" }
-        return matches.count == 1 ? matches[0] : ClipText.json(matches)
+        return out + text.substring(from: from)
     }
 }

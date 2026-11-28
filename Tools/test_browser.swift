@@ -7,7 +7,12 @@ import Foundation
 //   swiftc -parse-as-library -o /tmp/browser_test Tools/test_browser.swift Parchment/Browser/BrowserModels.swift \
 //     Parchment/Browser/AddressResolver.swift Parchment/Browser/ChromeBookmarks.swift \
 //     Parchment/Browser/BrowserSyncDocument.swift Parchment/Browser/WebClipTemplate.swift \
-//     Parchment/Browser/ClipFilters.swift Parchment/Browser/PageExtractorScript.swift && /tmp/browser_test
+//     Parchment/Browser/ClipScriptEngine.swift Parchment/Browser/ClipEngineBundle.swift \
+//     Parchment/Browser/PageExtractorScript.swift && /tmp/browser_test
+//
+// On Linux, add `-I Tools/CJavaScriptCore -Xcc -I/usr/include/webkitgtk-4.1` after `swiftc`
+// (see Tools/CJavaScriptCore/module.modulemap). Run it from the repository's top folder: it
+// reads Tools/clip_engine_cases.json.
 
 var failures = 0
 var checks = 0
@@ -34,12 +39,15 @@ struct BrowserTests {
     }()
 
     static func main() {
+        // Templates write times in the device's own zone, so the tests pin one (UTC−8).
+        setenv("TZ", "Etc/GMT+8", 1)
         tabTree()
         addressBar()
         chromeBookmarks()
         browserSync()
         clipTemplates()
         clipFilters()
+        clipEngineCases()
         print(failures == 0 ? "✓ Browser: all \(checks) checks pass." : "✗ Browser: \(failures) of \(checks) checks failed.")
         exit(failures == 0 ? 0 : 1)
     }
@@ -332,13 +340,15 @@ struct BrowserTests {
         page.content = "The Moon pulls on the sea.\n\n## Spring tides\n\nThey are ==the highest==."
         page.words = 12
         page.meta = ["name:keywords": "tides, moon", "property:og:type": "article"]
-        page.selectors = ["h2": ["Spring tides", "Neap tides"], "img.hero?src": ["https://www.example.co.uk/hero.png"], ".lede?html": ["<p class=\"lede\">Hi</p>"]]
+        page.selectors = ["selector:h2": ["Spring tides", "Neap tides"], "selector:img.hero?src": ["https://www.example.co.uk/hero.png"],
+                          "selectorHtml:.lede": ["<p class=\"lede\">Hi <b>there</b></p>"], "selector:.missing": []]
+        page.markdown = ["<p class=\"lede\">Hi <b>there</b></p>": "Hi **there**"]
         page.schema = #"[{"@type":"Article","headline":"How Tides Work","author":[{"@type":"Person","name":"Jane Doe"},{"@type":"Person","name":"Sam O'Neil"}],"wordCount":1200,"keywords":["tides","moon"]},{"@type":["Recipe","Thing"],"name":"Cookie","recipeYield":"12"}]"#
         return page
     }
 
     static func clipTemplates() {
-        let context = ClipContext(page: samplePage(), highlights: [], now: noon, timeZone: zone, notebookTitle: nil)
+        let context = ClipContext(page: samplePage(), highlights: [], now: noon, notebookTitle: nil)
 
         // The default template gives the note Obsidian Web Clipper gives.
         let clip = WebClipTemplate.standard.render(context)
@@ -366,10 +376,10 @@ struct BrowserTests {
         let link = ObsidianURL.saving(clip, vault: "My Notes")?.absoluteString ?? ""
         check(link.hasPrefix("obsidian://new?file=Clippings%2FHow%20Tides%20Work%20A%20Short%20Guide&vault=My%20Notes&clipboard&content="), link)
         var appending = clip
-        appending.behavior = .appendSpecific
+        appending.behavior = WebClipTemplate.Behavior.appendSpecific
         check(ObsidianURL.saving(appending, vault: "")?.absoluteString.contains("&append=true&clipboard") == true, "append")
         var daily = clip
-        daily.behavior = .prependDaily
+        daily.behavior = WebClipTemplate.Behavior.prependDaily
         check(ObsidianURL.saving(daily, vault: "V", silent: true)?.absoluteString.hasPrefix("obsidian://daily?&prepend=true&vault=V&silent=true&clipboard") == true, "daily note")
         var inline = clip
         inline.content = "a & b"
@@ -381,12 +391,12 @@ struct BrowserTests {
         let existing = "---\ntitle: \"Reading list\"\n---\nFirst entry.\n\n"
         var adding = clip
         adding.content = "New entry."
-        adding.behavior = .appendSpecific
+        adding.behavior = WebClipTemplate.Behavior.appendSpecific
         equal(adding.combined(withExisting: existing), "---\ntitle: \"Reading list\"\n---\nFirst entry.\n\nNew entry.\n", "append")
-        adding.behavior = .prependSpecific
+        adding.behavior = WebClipTemplate.Behavior.prependSpecific
         equal(adding.combined(withExisting: existing), "---\ntitle: \"Reading list\"\n---\nNew entry.\n\nFirst entry.\n\n", "prepend goes below the frontmatter")
         equal(adding.combined(withExisting: "Plain note."), "New entry.\n\nPlain note.", "prepend, no frontmatter")
-        adding.behavior = .overwrite
+        adding.behavior = WebClipTemplate.Behavior.overwrite
         equal(adding.combined(withExisting: existing), adding.fullContent, "overwrite")
 
         // The quote card typed onto the notebook page.
@@ -419,7 +429,10 @@ struct BrowserTests {
         equal(engine.render("{{meta:name:keywords}} / {{meta:property:og:type}}"), "tides, moon / article")
         equal(engine.render("{{selector:h2|join:\" + \"}}"), "Spring tides + Neap tides")
         equal(engine.render("{{selector:img.hero?src}}"), "https://www.example.co.uk/hero.png")
-        equal(engine.render("{{selectorHtml:.lede}}"), "<p class=\"lede\">Hi</p>")
+        equal(engine.render("{{selectorHtml:.lede}}"), "<p class=\"lede\">Hi <b>there</b></p>")
+        equal(engine.render("{{selectorHtml:.lede|markdown}}"), "Hi **there**", "HTML the page already turned into Markdown")
+        equal(engine.render("{{title|markdown}}"), "How Tides Work: A [Short] Guide?", "text that isn't HTML from the page is left alone")
+        equal(engine.render("[{{selector:.missing}}][{{selector:.never-asked-for}}]"), "[][]", "nothing matched")
         equal(engine.render("{{schema:@Article:headline}}"), "How Tides Work")
         equal(engine.render("{{schema:@Article:author[*].name|join:\" & \"}}"), "Jane Doe & Sam O'Neil")
         equal(engine.render("{{schema:@Article:author[1].name}} {{schema:@Article:wordCount}}"), "Sam O'Neil 1200")
@@ -428,7 +441,13 @@ struct BrowserTests {
         equal(engine.render("{{selection ?? \"nothing selected\"}}"), "nothing selected", "fallback")
         equal(engine.render("{{title ?? \"Untitled\"}}"), "How Tides Work: A [Short] Guide?")
         equal(engine.render("a{# a comment #}b"), "ab")
-        equal(engine.render("{ not a variable } and {{title|lower|truncate:9}}"), "{ not a variable } and how tides...")
+        equal(engine.render("{{model}}{{modelId|upper}}{{prompt:\"three tags\"|split:\",\"}}"), "", "the Interpreter's variables are empty too")
+        equal(engine.render("{{\"a literal\" ?? title}} / {{nothing ?? \"a literal\"}}"), "a literal / a literal", "a quoted string that isn't a prompt is itself")
+        let broken = engine.render(["{{title|upper", "{{title|upper}}", "{% if title %}open"])
+        equal(broken.outputs, ["", "HOW TIDES WORK: A [SHORT] GUIDE?", ""], "a template with a mistake gives nothing; the others are unaffected")
+        check(broken.problems.contains { $0.contains("Missing closing }}") } && broken.problems.contains { $0.contains("endif") }, "and the mistakes are named: \(broken.problems)")
+        equal(engine.render("{{url}} {{schema:@Article:keywords|join:\"+\"}} {{schema:headline}}"), "https://www.example.co.uk/science/tides tides+moon How Tides Work")
+        equal(engine.render("{ not a variable } and {{title|lower|truncate:9}}"), "{ not a variable } and how tide…")
 
         // A selection takes the place of the article.
         var selected = context
@@ -446,8 +465,8 @@ struct BrowserTests {
         equal(engine.render("{% if selection %}S{% elseif site == \"Example Science\" %}E{% else %}N{% endif %}"), "E")
         equal(engine.render("{% if not selection and words != \"0\" %}yes{% endif %}"), "yes")
         equal(engine.render("{% set who = author|split:\", \"|first %}{{who|upper}}"), "JANE DOE")
-        equal(engine.render("{% for h in selector:h2 %}{{loop.index}}. {{h}}{% if not loop.last %}; {% endif %}{% endfor %}"), "1. Spring tides; 2. Neap tides")
-        equal(engine.render("{% for a in schema:@Article:author %}{{a.name}} {% endfor %}"), "Jane Doe Sam O'Neil ")
+        equal(engine.render("{% for h in selector:h2 %}{{loop.index}}. {{h}}{% if not loop.last %}; {% endif %}{% endfor %}"), "1. Spring tides; \n2. Neap tides", "each turn of a loop is its own line")
+        equal(engine.render("{% for a in schema:@Article:author %}{{a.name}} {% endfor %}"), "Jane Doe \nSam O'Neil")
 
         // Property types.
         var typed = WebClipTemplate(name: "Types")
@@ -484,6 +503,34 @@ struct BrowserTests {
 
         """, "property types")
         equal(WebClipTemplate(name: "Bare").render(context).frontmatter, "", "no properties, no frontmatter")
+
+        // Values made to fit their type, as the extension's formatPropertyValue and generateFrontmatter do it.
+        func written(_ value: String, as type: String) -> String {
+            let fitted = ClipFrontmatter.formatted(value, type: type, template: "{{x}}")
+            return ClipFrontmatter.generate([.init(name: "p", value: fitted, type: type)])
+                .replacingOccurrences(of: "---\n", with: "").replacingOccurrences(of: "\n", with: "⏎")
+        }
+        equal(written("$1,234.50", as: "number"), "p: 1234.5⏎")
+        equal(written("1.2.3", as: "number"), "p: 1.2⏎", "as much as reads as a number")
+        equal(written("-0042", as: "number"), "p: -42⏎")
+        equal(written(".5", as: "number"), "p: 0.5⏎")
+        equal(written("none", as: "number"), "p:⏎")
+        equal(written("-", as: "number"), "p:⏎")
+        equal(written("TRUE", as: "checkbox"), "p: true⏎")
+        equal(written("1", as: "checkbox"), "p: true⏎")
+        equal(written("yes", as: "checkbox"), "p: false⏎")
+        equal(written("December 1, 2024", as: "date"), "p: 2024-12-01⏎")
+        equal(written("2024-12-01 09:30", as: "datetime"), "p: 2024-12-01T09:30:00-08:00⏎", "a time with no zone is local")
+        equal(written("some day", as: "date"), "p: some day⏎", "what isn't a date is left as it is")
+        equal(written("", as: "datetime"), "p:⏎")
+        equal(written("a,,b, ", as: "multitext"), "p:⏎  - \"a\"⏎  - \"b\"⏎")
+        equal(written("a, b]] c, d", as: "multitext"), "p:⏎  - \"a, b]] c\"⏎  - \"d\"⏎")
+        equal(written(" [\"x\",\"y, z\",\"q\\\"r\"] ", as: "multitext"), "p:⏎  - \"x\"⏎  - \"y, z\"⏎  - \"q\\\"r\"⏎", "a JSON list keeps its commas")
+        equal(written("[\"broken, json\", oops\"]", as: "multitext"), "p:⏎  - \"[\\\"broken\"⏎  - \"json\\\"\"⏎  - \"oops\\\"]\"⏎", "damaged JSON is split at its commas")
+        equal(ClipFrontmatter.generate([.init(name: "it's \"q\"", value: "x", type: "text"), .init(name: "yes", value: "x", type: "text")]),
+              "---\n'it''s \"q\"': \"x\"\n\"yes\": \"x\"\n---\n", "names YAML would misread are quoted")
+        equal(ClipText.domain(of: "http://192.168.1.20:8080/x"), "192.168.1.20")
+        equal(ClipText.domain(of: "http://localhost:3000/"), "localhost")
 
         // Importing and exporting the extension's template files.
         let file = """
@@ -550,8 +597,10 @@ struct BrowserTests {
         check(WebClipTemplate.triggered(url: "https://elsewhere.example/", schemaJSON: "[]", in: all) == nil, "and no trigger claims the page")
         equal(WebClipTemplate(name: "S").selectorRequests, [])
         var asking = WebClipTemplate(name: "Asks")
-        asking.noteContentFormat = "{{selector:h2|join}} {{selectorHtml:.lede}} {{ selector:img.hero?src ?? \"none\" }} {{selector:h2}}"
-        equal(asking.selectorRequests, ["h2", ".lede?html", "img.hero?src"], "what to ask the page for")
+        asking.noteContentFormat = "{{selector:h2|join}} {{selectorHtml:.lede}} {{ selector:img.hero?src }} {{selector:h2}}"
+        asking.properties = [.init(name: "tags", value: "{% for tag in selector:a[rel=\"tag\"] %}{{tag}},{% endfor %}", type: "multitext")]
+        equal(asking.selectorRequests, ["selector:h2", "selectorHtml:.lede", "selector:img.hero?src", "selector:a[rel=\"tag\"]"],
+              "what to ask the page for, wherever the template uses it")
     }
 
     // MARK: - Filters
@@ -559,7 +608,7 @@ struct BrowserTests {
     static func clipFilters() {
         var page = ClippedPage()
         page.title = "hello wORLD"
-        let context = ClipContext(page: page, highlights: [], now: noon, timeZone: zone, notebookTitle: nil)
+        let context = ClipContext(page: page, highlights: [], now: noon, notebookTitle: nil)
         let engine = ClipEngine(context: context)
         func f(_ filters: String, on value: String = "hello wORLD") -> String {
             var withValue = context
@@ -583,8 +632,8 @@ struct BrowserTests {
         equal(f("replace:\"/o/\":\"0\""), "hell0 wORLD", "without g, only the first")
         equal(f("safe_name", on: "a/b: c? <d>. "), "ab c d")
         equal(f("safe_name:mac", on: "a/b: c?"), "ab c?")
-        equal(f("truncate:(5,\"…\")"), "hello…")
-        equal(f("truncatewords:1"), "hello...")
+        equal(f("truncate:(5,\"…\")"), "hell…", "the ending counts towards the length")
+        equal(f("truncatewords:1"), "hello…")
         equal(f("wikilink"), "[[hello wORLD]]")
         equal(f("wikilink:\"alias\""), "[[hello wORLD|alias]]")
         equal(f("split:\" \"|wikilink|join"), "[[hello]],[[wORLD]]", "the default template's author value")
@@ -608,7 +657,7 @@ struct BrowserTests {
         equal(f("split:\",\"|map:x => \"#${x}\"|join:\" \"", on: "a,b"), "#a #b")
         equal(f("link:\"here\"", on: "https://a.example/"), "[here](https://a.example/)")
         equal(f("image:\"alt\"", on: "https://a.example/i.png"), "![alt](https://a.example/i.png)")
-        equal(f("blockquote", on: "one\n\ntwo"), "> one\n>\n> two")
+        equal(f("blockquote", on: "one\n\ntwo"), "> one\n> \n> two")
         equal(f("callout:(\"quote\",\"From the page\",true)", on: "one\ntwo"), "> [!quote]- From the page\n> one\n> two")
         equal(f("callout", on: "x"), "> [!info]\n> x")
         equal(f("bold|italic"), "***hello wORLD***")
@@ -633,18 +682,49 @@ struct BrowserTests {
         equal(f("no_such_filter|upper"), "HELLO WORLD", "an unknown filter is skipped")
         equal(engine.render("{{title|replace:\"|\":\"/\"|upper}}"), "HELLO WORLD", "a | inside quotes is not a filter break")
 
-        // Day.js tokens and date reading.
-        equal(ClipDate.format(noon, pattern: "YYYY-MM-DDTHH:mm:ssZ", timeZone: zone), "2026-11-28T14:05:09-08:00")
-        equal(ClipDate.format(noon, pattern: "ddd D MMM YY, hh:mm a ZZ", timeZone: zone), "Sat 28 Nov 26, 02:05 pm -0800")
-        equal(ClipDate.format(noon, pattern: "[Week of] M/D", timeZone: zone), "Week of 11/28")
-        for text in ["2024-12-01", "2024-12-01T09:30:00Z", "2024-12-01T09:30:00.123+01:00", "December 1, 2024", "1 Dec 2024", "2024/12/01", "2024-12-01 09:30"] {
-            check(ClipDate.parse(text, timeZone: zone) != nil, "\(text) should be read as a date")
-        }
-        check(ClipDate.parse("yesterday-ish", timeZone: zone) == nil, "nonsense is not a date")
+        equal(ClipText.stamp(noon), "2026-11-28T14:05:09-08:00", "the moment of clipping, with its offset")
         equal(ClipText.domain(of: "https://news.bbc.co.uk/x"), "bbc.co.uk")
         equal(ClipText.domain(of: "https://blog.example.com/x"), "example.com")
-        equal(ClipText.sanitizeFileName("..hidden #tag [x]|y^ "), "hidden tag xy")
+        equal(ClipText.sanitizeFileName("..hidden #tag [x]|y^ "), "_.hidden tag xy")
         equal(ClipText.sanitizeFileName("???"), "Untitled")
         equal(ClippedPage.decode(json: #"{"title":"T","words":3,"selectors":{"h1":["a"]},"extra":true}"#)?.selectors["h1"], ["a"], "the page script's JSON is read")
+    }
+
+    // MARK: - The template engine, against Obsidian Web Clipper's own
+
+    struct EngineCases: Decodable {
+        struct Case: Decodable {
+            var template: String
+            var expected: String
+        }
+        var knap: String
+        var variables: [String: String]
+        var cases: [Case]
+    }
+
+    /// Tools/clip_engine_cases.json holds templates and what the extension's engine makes of
+    /// them (Tools/ClipEngine/make_cases.mjs writes it). The bundle the app ships, run through
+    /// the app's own bridge, must give the same text for every one.
+    static func clipEngineCases() {
+        guard let data = FileManager.default.contents(atPath: "Tools/clip_engine_cases.json"),
+              let file = try? JSONDecoder().decode(EngineCases.self, from: data) else {
+            check(false, "Tools/clip_engine_cases.json could not be read: run the tests from the repository's top folder")
+            return
+        }
+        equal(file.knap, ClipEngineBundle.knapVersion, "the cases were made with the engine version the app ships")
+        guard let engine = ClipScriptEngine.shared else {
+            check(false, "the template engine did not start")
+            return
+        }
+        let request = ClipEngine.RenderRequest(templates: file.cases.map(\.template), variables: file.variables,
+                                               url: file.variables["url"] ?? "", selectors: [:], schema: "", markdown: [:])
+        guard let answer = engine.ask("render", request, expecting: ClipEngine.RenderAnswer.self) else {
+            check(false, "the template engine gave no answer")
+            return
+        }
+        equal(answer.outputs.count, file.cases.count, "one result for each template")
+        for (one, output) in zip(file.cases, answer.outputs) {
+            equal(output, one.expected, one.template)
+        }
     }
 }

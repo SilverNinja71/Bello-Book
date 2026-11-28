@@ -42,6 +42,8 @@ node Tools/test_web_checker.js
 
 The browser pane is tested the same way. Its rules (tab tree, address bar, Chrome's bookmark file, sync with other browsers, clipping templates) live in files that don't import UIKit, so they run from the command line; keep new logic there rather than in the views. The README lists the three commands: `Tools/test_browser.swift`, `Tools/test_chrome_companion.js` and `Tools/test_page_extractor.js`. The sync rules exist twice, in Swift and in the Chrome companion, and both must pass `Tools/browser_sync_cases.json`.
 
+Clipping templates are rendered by knap, Obsidian Web Clipper's own template engine, so that a template gives the same note here as in the extension. Don't edit `Parchment/Browser/ClipEngineBundle.swift`: it is generated from `Tools/ClipEngine/glue.mjs` and the versions in its `package.json` by `node build.mjs`. If a template behaves differently from the extension, that is a bug in the layer around the engine (the variables BelloBook supplies in `WebClipTemplate.swift`, or `glue.mjs`), not something to patch in the engine. This is the project's one third-party dependency; please don't add others without opening an issue first.
+
 When you fix a wrong verdict, add the line that was judged wrongly to both suites. A checker that flags correct work is worse than one that misses a slip, so when a line can't be judged for certain, leave it unjudged.
 
 ## Project layout

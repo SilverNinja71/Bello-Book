@@ -1,0 +1,1182 @@
+{
+	"knap": "0.6.0",
+	"variables": {
+		"title": "The Moon & Tides: A Primer",
+		"url": "https://example.com/science/moon?x=1&y=two words",
+		"author": "Ada Lovelace, Grace Hopper",
+		"published": "2024-03-05T10:30:00Z",
+		"date": "2026-11-28T09:15:30+00:00",
+		"time": "2026-11-28T09:15:30+00:00",
+		"site": "Example Science",
+		"domain": "example.com",
+		"words": "1234",
+		"description": "How the Moon moves the sea.",
+		"content": "Body text.",
+		"camelWord": "camelCaseWordHTTPServer",
+		"padded": "   spaced out \n",
+		"list": "[\"a\",\"b\",\"c\"]",
+		"dupes": "[\"a\",\"b\",\"a\",\"c\",\"b\"]",
+		"people": "[{\"name\":\"Ada\",\"age\":36},{\"name\":\"Grace\",\"age\":85}]",
+		"numbers": "[1,2,3.5]",
+		"price": "12.3456",
+		"big": "1234567.891",
+		"multi": "line one\nline two\nline three",
+		"encoded": "a%20b%26c",
+		"htmlish": "<p class=\"x\" id=\"y\">Hello <b>bold</b> &amp; <i>it</i></p>",
+		"mdish": "# Head\n\nSome **bold** and *italic* and [link](https://x.y) and `code` ~~gone~~ ==hl==.",
+		"escaped": "a\\nb \\\"q\\\"",
+		"odd": "05/03/2024",
+		"jsonText": "{\"a\":1,\"b\":[1,2]}",
+		"piped": "a|b|c",
+		"numlist": "[10,2,33,4]",
+		"withempty": "[\"a\",\"\",null,\"b\"]",
+		"obj": "{\"inner\":{\"deep\":\"found\"},\"k\":\"v\"}",
+		"secs": "3725",
+		"isodur": "PT1H2M5S",
+		"lowered": "the moon and the tides of the sea",
+		"highlights": "[{\"text\":\"first hl\",\"timestamp\":\"2026-11-28T09:00:00Z\"},{\"text\":\"second hl\",\"timestamp\":\"2026-11-28T09:01:00Z\"}]",
+		"meta:name:description": "Meta description",
+		"meta:property:og:title": "OG Title",
+		"emoji": "🌙 Moon 🌊 tide",
+		"accented": "Café Über Señor: naïve?",
+		"First name": "Ada"
+	},
+	"cases": [
+		{
+			"template": "{{title}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{ title }}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{title|lower}}",
+			"expected": "the moon & tides: a primer"
+		},
+		{
+			"template": "{{title|upper}}",
+			"expected": "THE MOON & TIDES: A PRIMER"
+		},
+		{
+			"template": "{{title|capitalize}}",
+			"expected": "The moon & tides: a primer"
+		},
+		{
+			"template": "{{title|title}}",
+			"expected": "The Moon & Tides: a Primer"
+		},
+		{
+			"template": "{{title|camel}}",
+			"expected": "theMoon&Tides:APrimer"
+		},
+		{
+			"template": "{{title|pascal}}",
+			"expected": "TheMoon&Tides:APrimer"
+		},
+		{
+			"template": "{{title|kebab}}",
+			"expected": "the-moon-&-tides:-a-primer"
+		},
+		{
+			"template": "{{title|snake}}",
+			"expected": "the_moon_&_tides:_a_primer"
+		},
+		{
+			"template": "{{camelWord|uncamel}}",
+			"expected": "camel case word http server"
+		},
+		{
+			"template": "{{title|safe_name}}",
+			"expected": "The Moon & Tides A Primer"
+		},
+		{
+			"template": "{{title|safe_name:\"windows\"}}",
+			"expected": "The Moon & Tides A Primer"
+		},
+		{
+			"template": "{{title|truncate:10}}",
+			"expected": "The Moon …"
+		},
+		{
+			"template": "{{title|truncate:10:\"...\"}}",
+			"expected": "The Moon …"
+		},
+		{
+			"template": "{{title|trim}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{padded|trim}}",
+			"expected": "spaced out"
+		},
+		{
+			"template": "{{title|replace:\"Moon\":\"Sun\"}}",
+			"expected": "The Sun & Tides: A Primer"
+		},
+		{
+			"template": "{{title|replace:\"o\":\"0\"}}",
+			"expected": "The M00n & Tides: A Primer"
+		},
+		{
+			"template": "{{title|replace:\"/[aeiou]/g\":\"_\"}}",
+			"expected": "Th_ M__n & T_d_s: A Pr_m_r"
+		},
+		{
+			"template": "{{title|replace:\"Moon\":\"Sun\",\"Tides\":\"Waves\"}}",
+			"expected": "The Sun & Waves: A Primer"
+		},
+		{
+			"template": "{{title|replace:\" \":\"\"}}",
+			"expected": "TheMoon&Tides:APrimer"
+		},
+		{
+			"template": "{{title|replace:\":\":\"-\"}}",
+			"expected": "The Moon & Tides- A Primer"
+		},
+		{
+			"template": "{{title|wikilink}}",
+			"expected": "[[The Moon & Tides: A Primer]]"
+		},
+		{
+			"template": "{{title|wikilink:\"alias\"}}",
+			"expected": "[[The Moon & Tides: A Primer|alias]]"
+		},
+		{
+			"template": "{{author|split:\", \"}}",
+			"expected": "[\"Ada Lovelace\",\"Grace Hopper\"]"
+		},
+		{
+			"template": "{{author|split:\", \"|wikilink}}",
+			"expected": "[\"[[Ada Lovelace]]\",\"[[Grace Hopper]]\"]"
+		},
+		{
+			"template": "{{author|split:\", \"|wikilink|join}}",
+			"expected": "[[Ada Lovelace]],[[Grace Hopper]]"
+		},
+		{
+			"template": "{{author|split:\", \"|join:\" & \"}}",
+			"expected": "Ada Lovelace & Grace Hopper"
+		},
+		{
+			"template": "{{author|split:\", \"|first}}",
+			"expected": "Ada Lovelace"
+		},
+		{
+			"template": "{{author|split:\", \"|last}}",
+			"expected": "Grace Hopper"
+		},
+		{
+			"template": "{{author|split:\", \"|nth:2}}",
+			"expected": "Grace Hopper"
+		},
+		{
+			"template": "{{author|split:\", \"|reverse}}",
+			"expected": "[\"Grace Hopper\",\"Ada Lovelace\"]"
+		},
+		{
+			"template": "{{author|split:\", \"|length}}",
+			"expected": "2"
+		},
+		{
+			"template": "{{author|split}}",
+			"expected": "[\"A\",\"d\",\"a\",\" \",\"L\",\"o\",\"v\",\"e\",\"l\",\"a\",\"c\",\"e\",\",\",\" \",\"G\",\"r\",\"a\",\"c\",\"e\",\" \",\"H\",\"o\",\"p\",\"p\",\"e\",\"r\"]"
+		},
+		{
+			"template": "{{author|split:\",\"}}",
+			"expected": "[\"Ada Lovelace\",\" Grace Hopper\"]"
+		},
+		{
+			"template": "{{title|length}}",
+			"expected": "26"
+		},
+		{
+			"template": "{{title|reverse}}",
+			"expected": "remirP A :sediT & nooM ehT"
+		},
+		{
+			"template": "{{title|first}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{title|last}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{list|join}}",
+			"expected": "a,b,c"
+		},
+		{
+			"template": "{{list|join:\"\\n\"}}",
+			"expected": "a\nb\nc"
+		},
+		{
+			"template": "{{list|list}}",
+			"expected": "- a\n- b\n- c"
+		},
+		{
+			"template": "{{list|list:task}}",
+			"expected": "- [ ] a\n- [ ] b\n- [ ] c"
+		},
+		{
+			"template": "{{list|list:numbered}}",
+			"expected": "1. a\n2. b\n3. c"
+		},
+		{
+			"template": "{{list|list:numbered-task}}",
+			"expected": "1. [ ] a\n2. [ ] b\n3. [ ] c"
+		},
+		{
+			"template": "{{list|unique}}",
+			"expected": "[\"a\",\"b\",\"c\"]"
+		},
+		{
+			"template": "{{dupes|unique}}",
+			"expected": "[\"a\",\"b\",\"c\"]"
+		},
+		{
+			"template": "{{list|first}}",
+			"expected": "a"
+		},
+		{
+			"template": "{{list|last}}",
+			"expected": "c"
+		},
+		{
+			"template": "{{list|slice:1}}",
+			"expected": "[\"b\",\"c\"]"
+		},
+		{
+			"template": "{{list|slice:0,2}}",
+			"expected": "[\"a\",\"b\"]"
+		},
+		{
+			"template": "{{list|slice:-1}}",
+			"expected": "c"
+		},
+		{
+			"template": "{{title|slice:4,8}}",
+			"expected": "Moon"
+		},
+		{
+			"template": "{{list|nth:2}}",
+			"expected": "b"
+		},
+		{
+			"template": "{{list|nth:2n}}",
+			"expected": "b"
+		},
+		{
+			"template": "{{list|map:item => item|join}}",
+			"expected": "a,b,c"
+		},
+		{
+			"template": "{{list|map:item => \"x\"}}",
+			"expected": "[\"x\",\"x\",\"x\"]"
+		},
+		{
+			"template": "{{people|map:item => item.name}}",
+			"expected": "[\"Ada\",\"Grace\"]"
+		},
+		{
+			"template": "{{people|map:item => item.name|join:\", \"}}",
+			"expected": "Ada, Grace"
+		},
+		{
+			"template": "{{people|template:\"${name} (${age})\"}}",
+			"expected": "Ada (36)\n\nGrace (85)"
+		},
+		{
+			"template": "{{people|template:\"- ${name}\\n\"}}",
+			"expected": "- Ada\n\n- Grace"
+		},
+		{
+			"template": "{{people|map:item => ({n: item.name})}}",
+			"expected": "[{\"n\":\"Ada\"},{\"n\":\"Grace\"}]"
+		},
+		{
+			"template": "{{list|merge:\"d\",\"e\"}}",
+			"expected": "[\"a\",\"b\",\"c\",\"d\",\"e\"]"
+		},
+		{
+			"template": "{{list|length}}",
+			"expected": "3"
+		},
+		{
+			"template": "{{numbers|sum}}",
+			"expected": "6.5"
+		},
+		{
+			"template": "{{price|calc:\"+10\"}}",
+			"expected": "22.3456"
+		},
+		{
+			"template": "{{price|calc:\"*2\"}}",
+			"expected": "24.6912"
+		},
+		{
+			"template": "{{price|calc:\"-5\"}}",
+			"expected": "7.3456"
+		},
+		{
+			"template": "{{price|calc:\"/3\"}}",
+			"expected": "4.1152"
+		},
+		{
+			"template": "{{price|calc:\"**2\"}}",
+			"expected": "152.41383936"
+		},
+		{
+			"template": "{{price|round}}",
+			"expected": "12"
+		},
+		{
+			"template": "{{price|round:1}}",
+			"expected": "12.3"
+		},
+		{
+			"template": "{{price|round:2}}",
+			"expected": "12.35"
+		},
+		{
+			"template": "{{big|number_format}}",
+			"expected": "1,234,568"
+		},
+		{
+			"template": "{{big|number_format:2}}",
+			"expected": "1,234,567.89"
+		},
+		{
+			"template": "{{big|number_format:2:\",\":\".\"}}",
+			"expected": "1,234,567.89"
+		},
+		{
+			"template": "{{title|bold}}",
+			"expected": "**The Moon & Tides: A Primer**"
+		},
+		{
+			"template": "{{title|italic}}",
+			"expected": "*The Moon & Tides: A Primer*"
+		},
+		{
+			"template": "{{title|strike}}",
+			"expected": "~~The Moon & Tides: A Primer~~"
+		},
+		{
+			"template": "{{title|highlight}}",
+			"expected": "==The Moon & Tides: A Primer=="
+		},
+		{
+			"template": "{{title|code}}",
+			"expected": "`The Moon & Tides: A Primer`"
+		},
+		{
+			"template": "{{title|code_block}}",
+			"expected": "```\nThe Moon & Tides: A Primer\n```"
+		},
+		{
+			"template": "{{title|code_block:js}}",
+			"expected": "```js\nThe Moon & Tides: A Primer\n```"
+		},
+		{
+			"template": "{{title|blockquote}}",
+			"expected": "> The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{multi|blockquote}}",
+			"expected": "> line one\n> line two\n> line three"
+		},
+		{
+			"template": "{{title|callout}}",
+			"expected": "> [!info]\n> The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{title|callout:(\"info\", \"Heads up\", true)}}",
+			"expected": "> [!info]- Heads up\n> The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{title|callout:(\"warning\")}}",
+			"expected": "> [!warning]\n> The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{title|link}}",
+			"expected": "[link](The%20Moon%20&%20Tides:%20A%20Primer)"
+		},
+		{
+			"template": "{{url|link:\"here\"}}",
+			"expected": "[here](https://example.com/science/moon?x=1&y=two%20words)"
+		},
+		{
+			"template": "{{url|image:\"alt text\"}}",
+			"expected": "![alt text](https://example.com/science/moon?x=1&y=two%20words)"
+		},
+		{
+			"template": "{{url|image}}",
+			"expected": "![](https://example.com/science/moon?x=1&y=two%20words)"
+		},
+		{
+			"template": "{{title|h1}}",
+			"expected": "# The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{title|h2}}",
+			"expected": "## The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{title|h3}}",
+			"expected": "### The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{title|comment}}",
+			"expected": "%%The Moon & Tides: A Primer%%"
+		},
+		{
+			"template": "{{title|math}}",
+			"expected": "$The Moon & Tides: A Primer$"
+		},
+		{
+			"template": "{{title|embed}}",
+			"expected": "![[The Moon & Tides: A Primer]]"
+		},
+		{
+			"template": "{{title|footnote}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{list|footnote}}",
+			"expected": "[^1]: a\n\n[^2]: b\n\n[^3]: c"
+		},
+		{
+			"template": "{{url|encode_uri}}",
+			"expected": "https%3A%2F%2Fexample.com%2Fscience%2Fmoon%3Fx%3D1%26y%3Dtwo%20words"
+		},
+		{
+			"template": "{{title|encode_uri}}",
+			"expected": "The%20Moon%20%26%20Tides%3A%20A%20Primer"
+		},
+		{
+			"template": "{{encoded|decode_uri}}",
+			"expected": "a b&c"
+		},
+		{
+			"template": "{{htmlish|strip_tags}}",
+			"expected": "Hello bold & it"
+		},
+		{
+			"template": "{{htmlish|strip_tags:\"b\"}}",
+			"expected": "Hello <b>bold</b> & it"
+		},
+		{
+			"template": "{{htmlish|strip_attr}}",
+			"expected": "<p>Hello <b>bold</b> &amp; <i>it</i></p>"
+		},
+		{
+			"template": "{{mdish|strip_md}}",
+			"expected": "Head\n\nSome bold and italic and link and code gone hl."
+		},
+		{
+			"template": "{{mdish|escape_md}}",
+			"expected": "\\# Head\n\nSome \\*\\*bold\\*\\* and \\*italic\\* and \\[link\\]\\(https\\:\\/\\/x\\.y\\) and \\`code\\` \\~\\~gone\\~\\~ \\=\\=hl\\=\\=\\."
+		},
+		{
+			"template": "{{escaped|unescape}}",
+			"expected": "a\nb \"q\""
+		},
+		{
+			"template": "{{published|date:\"YYYY-MM-DD\"}}",
+			"expected": "2024-03-05"
+		},
+		{
+			"template": "{{published|date:\"YYYY\"}}",
+			"expected": "2024"
+		},
+		{
+			"template": "{{published|date:\"MMMM D, YYYY\"}}",
+			"expected": "March 5, 2024"
+		},
+		{
+			"template": "{{published|date:\"dddd, MMM Do YYYY, h:mm A\"}}",
+			"expected": "Tuesday, Mar 5th 2024, 2:30 AM"
+		},
+		{
+			"template": "{{published|date:\"YY/M/D H:m:s\"}}",
+			"expected": "24/3/5 2:30:0"
+		},
+		{
+			"template": "{{published|date:\"X\"}}",
+			"expected": "1709634600"
+		},
+		{
+			"template": "{{published|date:\"[Week] W, Q\"}}",
+			"expected": "Week 10, 1"
+		},
+		{
+			"template": "{{published|date:\"ddd dd d\"}}",
+			"expected": "Tue Tu 2"
+		},
+		{
+			"template": "{{date|date:\"YYYY-MM-DD\"}}",
+			"expected": "2026-11-28"
+		},
+		{
+			"template": "{{time|date:\"HH:mm\"}}",
+			"expected": "01:15"
+		},
+		{
+			"template": "{{odd|date:\"YYYY-MM-DD\":\"DD/MM/YYYY\"}}",
+			"expected": "2024-05-03\":\"03/05/2024"
+		},
+		{
+			"template": "{{published|date_modify:\"+1 year\"}}",
+			"expected": "2025-03-05"
+		},
+		{
+			"template": "{{published|date_modify:\"-2 months\"}}",
+			"expected": "2024-01-05"
+		},
+		{
+			"template": "{{published|date_modify:\"+3 days\"|date:\"YYYY-MM-DD\"}}",
+			"expected": "2024-03-08"
+		},
+		{
+			"template": "{{published|date_modify:\"+1 week\"|date:\"YYYY-MM-DD\"}}",
+			"expected": "2024-03-12"
+		},
+		{
+			"template": "{{published|date_modify:\"+5 hours\"|date:\"YYYY-MM-DD HH:mm\"}}",
+			"expected": "2024-03-05 00:00"
+		},
+		{
+			"template": "{{nothing|date:\"YYYY\"}}",
+			"expected": ""
+		},
+		{
+			"template": "{{title|date:\"YYYY\"}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{nothing}}",
+			"expected": ""
+		},
+		{
+			"template": "{{nothing ?? \"fallback\"}}",
+			"expected": "fallback"
+		},
+		{
+			"template": "{{nothing ?? title}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{nothing|upper ?? \"fb\"}}",
+			"expected": "fb"
+		},
+		{
+			"template": "{{nothing ?? other ?? \"last\"}}",
+			"expected": "last"
+		},
+		{
+			"template": "{{title ?? \"fallback\"}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{title|unknownfilter}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{title|unknownfilter|upper}}",
+			"expected": "THE MOON & TIDES: A PRIMER"
+		},
+		{
+			"template": "{{words}}",
+			"expected": "1234"
+		},
+		{
+			"template": "{{domain}}",
+			"expected": "example.com"
+		},
+		{
+			"template": "{{site}}",
+			"expected": "Example Science"
+		},
+		{
+			"template": "{{meta:name:description}}",
+			"expected": "Meta description"
+		},
+		{
+			"template": "{{meta:property:og:title}}",
+			"expected": "OG Title"
+		},
+		{
+			"template": "{{meta:name:missing}}",
+			"expected": ""
+		},
+		{
+			"template": "{{jsonText|parse_json}}",
+			"expected": "{\"a\":1,\"b\":[1,2]}"
+		},
+		{
+			"template": "{% if title %}yes{% else %}no{% endif %}",
+			"expected": "yes"
+		},
+		{
+			"template": "{% if nothing %}yes{% else %}no{% endif %}",
+			"expected": "no"
+		},
+		{
+			"template": "{% if nothing %}yes{% endif %}",
+			"expected": ""
+		},
+		{
+			"template": "{% if title == \"x\" %}a{% elseif site == \"Example Science\" %}b{% else %}c{% endif %}",
+			"expected": "b"
+		},
+		{
+			"template": "{% if words > 1000 %}long{% else %}short{% endif %}",
+			"expected": "long"
+		},
+		{
+			"template": "{% if words >= 1234 and site %}both{% endif %}",
+			"expected": "both"
+		},
+		{
+			"template": "{% if nothing or site %}either{% endif %}",
+			"expected": "either"
+		},
+		{
+			"template": "{% if not nothing %}none{% endif %}",
+			"expected": "none"
+		},
+		{
+			"template": "{% if title contains \"Moon\" %}has{% else %}hasnt{% endif %}",
+			"expected": "has"
+		},
+		{
+			"template": "{% if title contains \"Mars\" %}has{% else %}hasnt{% endif %}",
+			"expected": "hasnt"
+		},
+		{
+			"template": "{% if list contains \"b\" %}has{% else %}hasnt{% endif %}",
+			"expected": "has"
+		},
+		{
+			"template": "{% if site != \"x\" %}ne{% endif %}",
+			"expected": "ne"
+		},
+		{
+			"template": "{% if (nothing or site) and title %}grp{% endif %}",
+			"expected": "grp"
+		},
+		{
+			"template": "{% if !nothing %}bang{% endif %}",
+			"expected": "bang"
+		},
+		{
+			"template": "{% if nothing && site %}aa{% else %}bb{% endif %}",
+			"expected": "bb"
+		},
+		{
+			"template": "{% if nothing || site %}oo{% endif %}",
+			"expected": "oo"
+		},
+		{
+			"template": "{% for a in list %}[{{a}}]{% endfor %}",
+			"expected": "[a]\n[b]\n[c]"
+		},
+		{
+			"template": "{% for a in list %}{{loop.index}}:{{a}} {% endfor %}",
+			"expected": "1:a \n2:b \n3:c"
+		},
+		{
+			"template": "{% for a in list %}{{loop.index0}}{% if loop.last %}!{% else %},{% endif %}{% endfor %}",
+			"expected": "0,\n1,\n2!"
+		},
+		{
+			"template": "{% for a in list %}{% if loop.first %}^{% endif %}{{a}}{% endfor %}",
+			"expected": "^a\nb\nc"
+		},
+		{
+			"template": "{% for a in list %}{{loop.length}}{% endfor %}",
+			"expected": "3\n3\n3"
+		},
+		{
+			"template": "{% for p in people %}{{p.name}}={{p.age}};{% endfor %}",
+			"expected": "Ada=36;\nGrace=85;"
+		},
+		{
+			"template": "{% for p in people %}{{p.name|upper}} {% endfor %}",
+			"expected": "ADA \nGRACE"
+		},
+		{
+			"template": "{% for a in author|split:\", \" %}- {{a}}\n{% endfor %}",
+			"expected": "- Ada Lovelace\n- Grace Hopper"
+		},
+		{
+			"template": "{% for a in nothing %}x{% endfor %}done",
+			"expected": "done"
+		},
+		{
+			"template": "{% for a in list %}{% for b in list %}{{a}}{{b}} {% endfor %}{% endfor %}",
+			"expected": "aa \nab \nac\nba \nbb \nbc\nca \ncb \ncc"
+		},
+		{
+			"template": "{% set x = title %}{{x}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{% set x = title|upper %}{{x|truncate:5}}",
+			"expected": "THE …"
+		},
+		{
+			"template": "{% set x = \"lit\" %}{{x}}",
+			"expected": "lit"
+		},
+		{
+			"template": "{% set n = 5 %}{{n}}",
+			"expected": "5"
+		},
+		{
+			"template": "{% set x = nothing ?? \"dflt\" %}{{x}}",
+			"expected": "dflt"
+		},
+		{
+			"template": "a\n{% if title %}\nb\n{% endif %}\nc",
+			"expected": "a\nb\nc"
+		},
+		{
+			"template": "a\n{%- if title -%}\nb\n{%- endif -%}\nc",
+			"expected": ""
+		},
+		{
+			"template": "x {{- title -}} y",
+			"expected": ""
+		},
+		{
+			"template": "{# a comment #}after",
+			"expected": "after"
+		},
+		{
+			"template": "before{# a\nmultiline comment #}after",
+			"expected": "beforeafter"
+		},
+		{
+			"template": "{{title}} — {{site}} ({{domain}})",
+			"expected": "The Moon & Tides: A Primer — Example Science (example.com)"
+		},
+		{
+			"template": "{{title|replace:\"|\":\"-\"}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{piped|replace:\"|\":\"-\"}}",
+			"expected": "a-b-c"
+		},
+		{
+			"template": "{{piped|split:\"|\"|join:\"+\"}}",
+			"expected": "a+b+c"
+		},
+		{
+			"template": "{{title|truncate:10|upper}}",
+			"expected": "THE MOON …"
+		},
+		{
+			"template": "{{list|join:\", \"|upper}}",
+			"expected": "A, B, C"
+		},
+		{
+			"template": "{{highlights|map: item => item.text|join:\"\\n\\n\"}}",
+			"expected": "first hl\n\nsecond hl"
+		},
+		{
+			"template": "{{highlights|map: item => item.text|blockquote|join:\"\\n\\n\"}}",
+			"expected": "> first hl\n> second hl"
+		},
+		{
+			"template": "{{unclosed",
+			"expected": ""
+		},
+		{
+			"template": "{% if title %}unclosed",
+			"expected": ""
+		},
+		{
+			"template": "{{title|upper",
+			"expected": ""
+		},
+		{
+			"template": "{{ list[0] }}",
+			"expected": "["
+		},
+		{
+			"template": "{{ list[1] }}",
+			"expected": "\""
+		},
+		{
+			"template": "{{ people[0].name }}",
+			"expected": ""
+		},
+		{
+			"template": "{{ obj.inner.deep }}",
+			"expected": ""
+		},
+		{
+			"template": "{{ obj.inner }}",
+			"expected": ""
+		},
+		{
+			"template": "{{ obj }}",
+			"expected": "{\"inner\":{\"deep\":\"found\"},\"k\":\"v\"}"
+		},
+		{
+			"template": "{{ list }}",
+			"expected": "[\"a\",\"b\",\"c\"]"
+		},
+		{
+			"template": "{{ people }}",
+			"expected": "[{\"name\":\"Ada\",\"age\":36},{\"name\":\"Grace\",\"age\":85}]"
+		},
+		{
+			"template": "{{ 5 }}",
+			"expected": "5"
+		},
+		{
+			"template": "{{ true }}",
+			"expected": "true"
+		},
+		{
+			"template": "{{title|lower|replace:\" \":\"-\"|replace:\"/[^a-z0-9-]/g\":\"\"}}",
+			"expected": "the-moon--tides-a-primer"
+		},
+		{
+			"template": "{{price|calc:\"+1\"|round}}",
+			"expected": "13"
+		},
+		{
+			"template": "{{title|pascal|uncamel}}",
+			"expected": "the moon&tides:a primer"
+		},
+		{
+			"template": "{{mdish|strip_md|truncate:20}}",
+			"expected": "Head\n\nSome bold and…"
+		},
+		{
+			"template": "{{title|title|wikilink}}",
+			"expected": "[[The Moon & Tides: a Primer]]"
+		},
+		{
+			"template": "{{author|split:\", \"|map:item => item|wikilink|join:\", \"}}",
+			"expected": "[[Ada Lovelace]], [[Grace Hopper]]"
+		},
+		{
+			"template": "{{list|reverse|join:\"\"}}",
+			"expected": "cba"
+		},
+		{
+			"template": "{{numlist|sort}}",
+			"expected": "[2,4,10,33]"
+		},
+		{
+			"template": "{{list|sort}}",
+			"expected": "[\"a\",\"b\",\"c\"]"
+		},
+		{
+			"template": "{{list|sort:desc}}",
+			"expected": "[\"c\",\"b\",\"a\"]"
+		},
+		{
+			"template": "{{withempty|compact}}",
+			"expected": "[\"a\",\"b\"]"
+		},
+		{
+			"template": "{{title|hr}}",
+			"expected": "The Moon & Tides: A Primer\n\n---"
+		},
+		{
+			"template": "{{title|hard_break}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{multi|hard_break}}",
+			"expected": "line one  \nline two  \nline three"
+		},
+		{
+			"template": "{{multi|list}}",
+			"expected": "- line one\nline two\nline three"
+		},
+		{
+			"template": "{{title|truncatewords:2}}",
+			"expected": "The Moon…"
+		},
+		{
+			"template": "{{title|h7}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{title|strip_md}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{title|fragment_link}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{title|table}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{people|table}}",
+			"expected": "| name | age |\n| - | - |\n| Ada | 36 |\n| Grace | 85 |"
+		},
+		{
+			"template": "{{people|object:keys}}",
+			"expected": "[\"0\",\"1\"]"
+		},
+		{
+			"template": "{{obj|object:array}}",
+			"expected": "[[\"inner\",{\"deep\":\"found\"}],[\"k\",\"v\"]]"
+		},
+		{
+			"template": "{{obj|object:values}}",
+			"expected": "[{\"deep\":\"found\"},\"v\"]"
+		},
+		{
+			"template": "{{htmlish|remove_tags:\"b\"}}",
+			"expected": "<p class=\"x\" id=\"y\">Hello bold &amp; <i>it</i></p>"
+		},
+		{
+			"template": "{{htmlish|remove_attr}}",
+			"expected": "<p class=\"x\" id=\"y\">Hello <b>bold</b> &amp; <i>it</i></p>"
+		},
+		{
+			"template": "{{htmlish|replace_tags:\"b\":\"strong\"}}",
+			"expected": "<p class=\"x\" id=\"y\">Hello <strong>bold</strong> &amp; <i>it</i></p>"
+		},
+		{
+			"template": "{{title|duration}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{secs|duration}}",
+			"expected": "01:02:05"
+		},
+		{
+			"template": "{{secs|duration:\"mm:ss\"}}",
+			"expected": "02:05"
+		},
+		{
+			"template": "{{isodur|duration}}",
+			"expected": "01:02:05"
+		},
+		{
+			"template": "{{title|lower|capitalize}}",
+			"expected": "The moon & tides: a primer"
+		},
+		{
+			"template": "{{lowered|title}}",
+			"expected": "The Moon and the Tides of the Sea"
+		},
+		{
+			"template": "{{lowered|title:\"moon\"}}",
+			"expected": "The Moon and the Tides of the Sea"
+		},
+		{
+			"template": "{{price|number_format:0}}",
+			"expected": "12"
+		},
+		{
+			"template": "{{nothing|default:\"x\"}}",
+			"expected": ""
+		},
+		{
+			"template": "{{title|default:\"x\"}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "# {{title}}\n\n{{content}}\n\n---\nSource: [{{site}}]({{url}})",
+			"expected": "# The Moon & Tides: A Primer\n\nBody text.\n\n---\nSource: [Example Science](https://example.com/science/moon?x=1&y=two words)"
+		},
+		{
+			"template": "{% for h in highlights %}\n> {{h.text}}\n\n{% endfor %}",
+			"expected": "> first hl\n\n> second hl\n"
+		},
+		{
+			"template": "{% for h in highlights %}- {{h.text}} ({{h.timestamp|date:\"HH:mm\"}})\n{% endfor %}",
+			"expected": "- first hl (01:00)\n- second hl (01:01)"
+		},
+		{
+			"template": "{% if author %}\nBy {{author|split:\", \"|wikilink|join:\", \"}}\n{% endif %}\n{{description|blockquote}}",
+			"expected": "By [[Ada Lovelace]], [[Grace Hopper]]\n> How the Moon moves the sea."
+		},
+		{
+			"template": "{{published|date:\"YYYY-MM-DD\"}} {{title|safe_name}}",
+			"expected": "2024-03-05 The Moon & Tides A Primer"
+		},
+		{
+			"template": "{{date|date:\"YYYY/MM\"}}/{{domain}}",
+			"expected": "2026/11/example.com"
+		},
+		{
+			"template": "{{title|lower|replace:\" \":\"-\"}}",
+			"expected": "the-moon-&-tides:-a-primer"
+		},
+		{
+			"template": "{{author|split:\", \"|map:name => name|upper|join:\" / \"}}",
+			"expected": "ADA LOVELACE / GRACE HOPPER"
+		},
+		{
+			"template": "{% set tags = \"a,b,c\"|split:\",\" %}{% for t in tags %}#{{t}} {% endfor %}",
+			"expected": "#a \n#b \n#c"
+		},
+		{
+			"template": "{% for p in people %}{% if p.age > 50 %}{{p.name}} is over fifty{% endif %}\n{% endfor %}",
+			"expected": "Grace is over fifty"
+		},
+		{
+			"template": "{% for p in people %}\n- {{p.name}}{% if loop.last %} (last){% endif %}\n{% endfor %}\nend",
+			"expected": "- Ada\n- Grace(last)\nend"
+		},
+		{
+			"template": "{{people|where:(\"name\", \"Ada\")}}",
+			"expected": "[{\"name\":\"Ada\",\"age\":36}]"
+		},
+		{
+			"template": "{{people|sort:(\"age\", \"desc\")|map:p => p.name|join}}",
+			"expected": "Grace,Ada"
+		},
+		{
+			"template": "{{people|sum:\"age\"}}",
+			"expected": "121"
+		},
+		{
+			"template": "{{people|yaml}}",
+			"expected": "- name: \"Ada\"\n  age: 36\n- name: \"Grace\"\n  age: 85"
+		},
+		{
+			"template": "{{list|yaml:flow}}",
+			"expected": "[\"a\",\"b\",\"c\"]"
+		},
+		{
+			"template": "{{title|indent:4}}",
+			"expected": "    The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{multi|indent}}",
+			"expected": "  line one\n  line two\n  line three"
+		},
+		{
+			"template": "{{price|round|calc:\"*100\"}}",
+			"expected": "1200"
+		},
+		{
+			"template": "{{words|number_format}}",
+			"expected": "1,234"
+		},
+		{
+			"template": "{% if words >= 1000 %}long read{% elseif words >= 300 %}medium{% else %}short{% endif %}",
+			"expected": "long read"
+		},
+		{
+			"template": "{{description ?? \"No description\"}}",
+			"expected": "How the Moon moves the sea."
+		},
+		{
+			"template": "{{nothing ?? description|upper}}",
+			"expected": "HOW THE MOON MOVES THE SEA."
+		},
+		{
+			"template": "{{title|truncate:(12, \"...\")}}",
+			"expected": "The Moon ..."
+		},
+		{
+			"template": "{{title|truncatewords:(3, \" [more]\")}}",
+			"expected": "The Moon & [more]"
+		},
+		{
+			"template": "{{date|date:\"dddd, MMMM Do YYYY\"}}",
+			"expected": "Saturday, November 28th 2026"
+		},
+		{
+			"template": "{{published|date_modify:\"+1 month\"|date:\"MMM YYYY\"}}",
+			"expected": "Apr 2024"
+		},
+		{
+			"template": "{{title|split:\" \"|slice:0,2|join:\" \"}}",
+			"expected": "The Moon"
+		},
+		{
+			"template": "{{title|split:\" \"|nth:1,3|join:\" \"}}",
+			"expected": "The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{list|nth:1:2}}",
+			"expected": "[\"a\",\"c\"]"
+		},
+		{
+			"template": "{{title|replace:(\"Moon\":\"Sun\", \"Tides\":\"Flares\")}}",
+			"expected": "The Sun & Flares: A Primer"
+		},
+		{
+			"template": "{{title|callout:(\"quote\", \"Title\")}}",
+			"expected": "> [!quote] Title\n> The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{multi|code:text}}",
+			"expected": "```text\nline one\nline two\nline three\n```"
+		},
+		{
+			"template": "{{title|highlight:yellow}}",
+			"expected": "==🟡The Moon & Tides: A Primer=="
+		},
+		{
+			"template": "{{title|bold:_}}",
+			"expected": "__The Moon & Tides: A Primer__"
+		},
+		{
+			"template": "{{list|unique|length}}",
+			"expected": "3"
+		},
+		{
+			"template": "{{obj|object:keys|join}}",
+			"expected": "inner,k"
+		},
+		{
+			"template": "{{jsonText|parse_json|object:keys}}",
+			"expected": "[\"a\",\"b\"]"
+		},
+		{
+			"template": "{{ First name }}",
+			"expected": "Ada"
+		},
+		{
+			"template": "line1\\nline2 {{title|replace:\"\\n\":\" \"}}",
+			"expected": "line1\\nline2 The Moon & Tides: A Primer"
+		},
+		{
+			"template": "{{title|split:\": \"|last|trim}}",
+			"expected": "A Primer"
+		},
+		{
+			"template": "{% if title contains \"moon\" and not nothing %}yes{% endif %}",
+			"expected": "yes"
+		},
+		{
+			"template": "{% set short = title|truncate:8 %}{{short}} / {{title|length}}",
+			"expected": "The Moo… / 26"
+		},
+		{
+			"template": "{{numbers|map:n => n|calc:\"*2\"}}",
+			"expected": "[\"n\",\"n\",\"n\"]"
+		},
+		{
+			"template": "{{numbers|first}} {{numbers|last}} {{numbers|length}}",
+			"expected": "1 3.5 3"
+		},
+		{
+			"template": "{{emoji}} {{emoji|length}} {{emoji|truncate:3}} {{emoji|upper}}",
+			"expected": "🌙 Moon 🌊 tide 15 🌙 … 🌙 MOON 🌊 TIDE"
+		},
+		{
+			"template": "{{accented|safe_name}} {{accented|kebab}} {{accented|encode_uri}}",
+			"expected": "Café Über Señor naïve café-über-señor:-naïve? Caf%C3%A9%20%C3%9Cber%20Se%C3%B1or%3A%20na%C3%AFve%3F"
+		}
+	]
+}

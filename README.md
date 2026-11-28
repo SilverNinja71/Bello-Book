@@ -252,13 +252,14 @@ This is BelloBook's own browser. It is not Chrome: like every browser on iPad it
 - **Look**: seven color sets, or pick your own accent, toolbar and selected-tab colors.
 - **Draw Your Own Theme**: draw each toolbar icon, a backdrop that runs across the toolbar, and a picture for the start page, with Apple Pencil. Your drawings replace the standard look right away and can be redrawn any time.
 
-**Clipping to Obsidian.** Tap the **paperclip** to clip the page you're on. BelloBook finds the article, turns it into Markdown and shows you the note before it goes anywhere. Select text first to clip just that. Notes are built by clipping templates in the same format as [Obsidian Web Clipper](https://obsidian.md/clipper): the same `{{variables}}`, `|filters`, properties and triggers, and the same default template, so a clip made here looks like one made with the extension on your computer.
+**Clipping to Obsidian.** Tap the **paperclip** to clip the page you're on. BelloBook finds the article, turns it into Markdown and shows you the note before it goes anywhere. Select text first to clip just that. Notes are built by [Obsidian Web Clipper](https://obsidian.md/clipper) templates, and BelloBook reads them with the extension's own template engine: the same `{{variables}}`, `|filters`, `{% if %}` and `{% for %}` logic, properties and triggers, and the same default template, so a clip made here looks like one made with the extension on your computer.
 - **Send it to** the **Obsidian app** (handed over on the clipboard, the way Web Clipper does it), straight into your **vault folder** (if an Obsidian Vault is one of your sync places; Obsidian doesn't need to be open), onto the **notebook page** beside the browser as a quote with its source, or out through the **share sheet** as a `.md` file.
 - **Your Web Clipper templates work here.** In the extension, go to Settings → Templates → ⋯ → **Export**, get the `-clipper.json` file onto the iPad, and import it under **Browser Settings → Clipping Templates**. You can also edit templates on the iPad and export them back.
 - **Highlights**: select text, then browser menu → **Highlight Selection**. Highlights are remembered per page, shown again when you come back, written into clips as `==highlighted==`, and available to templates as `{{highlights}}`.
 - **Linked to your notebook**: with *Link Clips to the Open Notebook* on, each clip gets a `notebook` property pointing at the notebook you had open, which is its own note in the vault if you sync with an Obsidian Vault.
 - If Obsidian says it can't read the clipboard, open iPad **Settings → Apps → Obsidian** and set **Paste from Other Apps** to **Allow**.
-- Not covered: Web Clipper's AI Interpreter prompts are left blank, a few rarely used filters are skipped, and pictures are linked to where they live on the web, not copied.
+- If a template has a mistake in it (a missing `}}`, say), the clip sheet tells you what and where.
+- Not covered: Web Clipper's AI Interpreter prompts are left blank, the `html_to_json` and `remove_html` filters do nothing, `markdown` only converts HTML that came from the page, and pictures are linked to where they live on the web, not copied. BelloBook finds the article with its own reader, so the body can differ a little from the extension's on unusual pages.
 
 **Chrome.** Google keeps Chrome's own sync closed to other browsers, so no other browser can sign in to it. BelloBook shares with Chrome in two other ways:
 - **Once, by file**: in Chrome open Bookmark Manager → ⋮ → **Export bookmarks**, then **Browser Settings → Google Chrome → Import Bookmarks from Chrome**. **Export Bookmarks for Chrome** makes a file Chrome can import.
@@ -274,7 +275,7 @@ Cookies, cached pages and history stay on the iPad and are cleared with **Browse
 
 ## How it's built
 
-SwiftUI, PencilKit and WebKit, iPadOS 17+, with no third-party dependencies.
+SwiftUI, PencilKit and WebKit, iPadOS 17+. There is one piece of third-party code: [knap](https://www.npmjs.com/package/knap), the template engine of Obsidian Web Clipper (MIT licence, with Day.js), which the browser uses to read clipping templates. It is bundled as text in `Parchment/Browser/ClipEngineBundle.swift` and runs in JavaScriptCore, with no access to the network, the page or your files. Nothing else comes from outside, and nothing is fetched when you build.
 
 The project uses Xcode's synced folders, so any new `.swift` file you add under `Parchment/` is compiled automatically.
 
@@ -292,7 +293,8 @@ Parchment/
   Study/            Recall practice, Anki-style flashcards, spaced-repetition scheduling, Anki export, audio deck
   Personalization/  Kit layout (shared with the Mac tool), kit PDF, extracting drawings, themed icons/text
   Browser/          The browser pane: tab tree, bookmarks, Chrome bookmark files and sync file, Obsidian Web
-                    Clipper templates, the page-reading script, web views, tab layouts, theme studio, settings
+                    Clipper templates and their template engine, the page-reading script, web views, tab
+                    layouts, theme studio, settings
 Tools/              Mac command-line tools: kit generator, app icon generator, Swift Playgrounds packager,
                     and the tests
 Tools/ChromeCompanion/  The Chrome extension that keeps Chrome's bookmarks and tabs in step with BelloBook
@@ -318,7 +320,7 @@ node Tools/test_web_checker.js
 The browser's logic (tab tree, address bar, Chrome's bookmark file, sync, clipping templates) is kept free of UIKit so it can be tested the same way. The Chrome companion has to pass the same sync cases (`Tools/browser_sync_cases.json`), and the script that reads web pages is tested in a real browser.
 
 ```bash
-swiftc -parse-as-library -o /tmp/browser_test Tools/test_browser.swift Parchment/Browser/BrowserModels.swift Parchment/Browser/AddressResolver.swift Parchment/Browser/ChromeBookmarks.swift Parchment/Browser/BrowserSyncDocument.swift Parchment/Browser/WebClipTemplate.swift Parchment/Browser/ClipFilters.swift Parchment/Browser/PageExtractorScript.swift && /tmp/browser_test
+swiftc -parse-as-library -o /tmp/browser_test Tools/test_browser.swift Parchment/Browser/BrowserModels.swift Parchment/Browser/AddressResolver.swift Parchment/Browser/ChromeBookmarks.swift Parchment/Browser/BrowserSyncDocument.swift Parchment/Browser/WebClipTemplate.swift Parchment/Browser/ClipScriptEngine.swift Parchment/Browser/ClipEngineBundle.swift Parchment/Browser/PageExtractorScript.swift && /tmp/browser_test
 ```
 
 ```bash
@@ -330,6 +332,14 @@ node Tools/test_page_extractor.js
 ```
 
 The last one needs Playwright (`npm install playwright && npx playwright install chromium`).
+
+The Swift browser test renders 280-odd templates through the bundled template engine and compares each with what Obsidian Web Clipper's engine gives (`Tools/clip_engine_cases.json`). On Linux it needs WebKitGTK's JavaScriptCore (`sudo apt install libjavascriptcoregtk-4.1-dev`) and two more flags right after `swiftc`: `-I Tools/CJavaScriptCore -Xcc -I/usr/include/webkitgtk-4.1`.
+
+To move to a newer version of the template engine, change the version in `Tools/ClipEngine/package.json`, then rebuild the bundle and the cases, and run the browser test again:
+
+```bash
+cd Tools/ClipEngine && npm install && node build.mjs && node make_cases.mjs
+```
 
 ## What's different from MyScript (for now)
 
@@ -353,3 +363,5 @@ Bug reports, ideas, code, icons and docs are all welcome. Start with [CONTRIBUTI
 ## License
 
 BelloBook is licensed under the [Mozilla Public License 2.0](LICENSE).
+
+The bundled template engine (knap and Day.js) and a few functions taken from Obsidian Web Clipper are under the MIT License. Their notices are at the top of `Parchment/Browser/ClipEngineBundle.swift` and in the app under **Browser Settings → Clipping Templates → Acknowledgements**.

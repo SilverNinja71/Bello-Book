@@ -102,6 +102,8 @@ Take them on an iPad (top button + volume up) or in the Xcode iPad simulator.
 >
 > The app includes a web browser pane (WebKit) beside the notebook page, which is why Unrestricted Web Access is declared. It uses Google as its default search engine and has no accounts of its own.
 >
+> Clipping a web page into a note uses a small template engine written in JavaScript (the open-source one from Obsidian Web Clipper, MIT licence). It is part of the app's own code, runs in JavaScriptCore, is never downloaded or changed outside an app update, and has no access to the network. Its licence notices are in the app under Browser Settings → Clipping Templates → Acknowledgements.
+>
 > The app asks for local network access only if the user syncs with a server on their own network, or sends flashcards to Anki on their computer (the AnkiConnect add-on). Nothing on the local network is contacted otherwise.
 
 ## Age rating

@@ -256,10 +256,21 @@ struct BrowserSettingsView: View {
                     Label("Add Web Clipper's Default Template", systemImage: "arrow.counterclockwise")
                 }
             }
+            NavigationLink {
+                ScrollView {
+                    Text(ClipEngineBundle.notices)
+                        .font(.system(.footnote, design: .monospaced))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                        .textSelection(.enabled)
+                }
+                .navigationTitle("Acknowledgements")
+                .navigationBarTitleDisplayMode(.inline)
+            } label: { Label("Acknowledgements", systemImage: "doc.text") }
         } header: {
             Text("Clipping Templates")
         } footer: {
-            Text("These are Obsidian Web Clipper templates: the same {{variables}}, |filters and properties. Export one from the extension (Settings → Templates → ⋯ → Export) and import it here to get the same notes. A template with triggers is picked automatically for matching pages. AI Interpreter prompts are left blank.")
+            Text("These are Obsidian Web Clipper templates, read by the extension's own template engine, so the same {{variables}}, |filters and {% logic %} give the same notes. Export one from the extension (Settings → Templates → ⋯ → Export) and import it here. A template with triggers is picked automatically for matching pages. AI Interpreter prompts are left blank.")
         }
     }
 

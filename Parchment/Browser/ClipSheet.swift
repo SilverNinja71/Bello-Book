@@ -25,6 +25,8 @@ struct ClipSheet: View {
     @State private var frontmatter = ""
     @State private var content = ""
     @State private var card = ""
+    /// What the template engine had to say about the chosen template, if anything.
+    @State private var templateProblems: [String] = []
     @State private var prepared = false
     @State private var working = false
     @State private var problem: String?
@@ -99,6 +101,16 @@ struct ClipSheet: View {
                         Text("Content")
                     } footer: {
                         Text(contentNote)
+                    }
+
+                    if !templateProblems.isEmpty {
+                        Section {
+                            ForEach(templateProblems, id: \.self) { Text($0).font(.footnote) }
+                        } header: {
+                            Text("Template")
+                        } footer: {
+                            Text("The template “\(template.name)” has a mistake, so part of the note may be missing. You can fix it in Browser Settings → Clipping Templates, or edit the note above.")
+                        }
                     }
                 }
 
@@ -193,6 +205,7 @@ struct ClipSheet: View {
         folder = clip.path
         frontmatter = clip.frontmatter
         content = clip.content
+        templateProblems = clip.problems
     }
 
     /// A different template may ask the page for different elements, so read those first.

@@ -23,8 +23,12 @@ struct ClippedPage: Codable, Equatable {
     var words = 0
     /// Every <meta> tag: "name:description" or "property:og:title" → its content.
     var meta: [String: String] = [:]
-    /// What the template's `{{selector:…}}` variables matched, by selector.
+    /// What the template's `{{selector:…}}` variables matched, by the variable's name
+    /// ("selector:h1", "selectorHtml:article", "selector:a.more?href").
     var selectors: [String: [String]] = [:]
+    /// The Markdown for each piece of HTML a `{{selectorHtml:…}}` variable matched, so the
+    /// template's `markdown` filter has it to hand.
+    var markdown: [String: String] = [:]
     /// The page's schema.org data (JSON-LD), as JSON text.
     var schema = "[]"
 
@@ -50,6 +54,7 @@ struct ClippedPage: Codable, Equatable {
         words = (try? c.decodeIfPresent(Int.self, forKey: .words)) ?? 0
         meta = (try? c.decodeIfPresent([String: String].self, forKey: .meta)) ?? [:]
         selectors = (try? c.decodeIfPresent([String: [String]].self, forKey: .selectors)) ?? [:]
+        markdown = (try? c.decodeIfPresent([String: String].self, forKey: .markdown)) ?? [:]
         schema = (try? c.decodeIfPresent(String.self, forKey: .schema)) ?? "[]"
     }
 
@@ -78,7 +83,7 @@ enum PageExtractorScript {
     private static var page: String { "(\n" + source + "\n)" }
 
     /// JavaScript that reads the page and gives its details as JSON text. `selectors` are the
-    /// CSS selectors the chosen template uses in `{{selector:…}}` variables.
+    /// `{{selector:…}}` variables the chosen template uses (`WebClipTemplate.selectorRequests`).
     static func extractCall(selectors: [String] = []) -> String {
         "JSON.stringify(\(page).extract({ selectors: \(json(selectors)) }))"
     }
@@ -404,20 +409,36 @@ enum PageExtractorScript {
           selectionHtml = holder.innerHTML;
         }
 
+        const limit = 400000;
+
+        // {{selector:css}} gives each match's text, {{selector:css?attribute}} an attribute, and
+        // {{selectorHtml:css}} its HTML: read the way Obsidian Web Clipper reads them. HTML
+        // matches are also turned into Markdown here, where there is a document to do it
+        // with, for the template's `markdown` filter.
         const selectors = {};
-        for (const request of (options && options.selectors) || []) {
-          const cut = request.lastIndexOf("?");
-          const css = cut > 0 ? request.slice(0, cut) : request;
-          const attribute = cut > 0 ? request.slice(cut + 1) : "";
+        const markdown = {};
+        for (const name of (options && options.selectors) || []) {
+          const parts = /^(selector|selectorHtml):(.*?)(?:\?(.*))?$/.exec(name);
+          if (!parts) continue;
+          const css = parts[2].replace(/\\"/g, '"').replace(/\s+/g, " ").trim();
+          const attribute = parts[3];
           try {
-            selectors[request] = Array.from(document.querySelectorAll(css)).map((el) =>
-              attribute === "html" ? el.outerHTML : attribute ? (el.getAttribute(attribute) || "") : text(el));
+            selectors[name] = Array.from(document.querySelectorAll(css)).map((el) => {
+              if (attribute) return el.getAttribute(attribute) || "";
+              if (parts[1] !== "selectorHtml") return (el.textContent || "").trim();
+              const html = el.outerHTML.slice(0, limit);
+              if (!(html in markdown) && html.length < limit) {
+                const holder = document.createElement("div");
+                holder.appendChild(el.cloneNode(true));
+                markdown[html] = toMarkdown(holder, { dropJunk: false });
+              }
+              return html;
+            });
           } catch (_) {
-            selectors[request] = [];
+            selectors[name] = [];
           }
         }
 
-        const limit = 400000;
         return {
           title: title.trim(),
           url: location.href,
@@ -436,6 +457,7 @@ enum PageExtractorScript {
           words: (content.match(/\S+/g) || []).length,
           meta,
           selectors,
+          markdown,
           schema: JSON.stringify(schema).slice(0, limit)
         };
       }

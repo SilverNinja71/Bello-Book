@@ -12,3 +12,6 @@ Playground/
 
 # Your own filled-in kit pages stay on your computer
 Kit/My Kit*
+
+# Fetched by `npm install` in Tools/ClipEngine when rebuilding the template engine bundle
+node_modules/
