@@ -174,7 +174,14 @@ final class BrowserController: NSObject, ObservableObject {
     func settingsChanged() {
         guard madeForDesktop != store.state.settings.requestDesktopSites, !webViews.isEmpty else { return }
         for tabID in Array(webViews.keys) { letGo(tabID) }
+        refreshSelected()
         objectWillChange.send()
+    }
+
+    /// Pauses (or lets carry on) sound and video in every page. The pane does this as it closes
+    /// and opens, so a page left playing doesn't go on playing where it can't be seen.
+    func setMediaSuspended(_ suspended: Bool) {
+        for view in webViews.values { view.setAllMediaPlaybackSuspended(suspended, completionHandler: nil) }
     }
 
     // MARK: - Tabs
@@ -243,7 +250,17 @@ final class BrowserController: NSObject, ObservableObject {
 
     func goBack() { selectedView?.goBack() }
     func goForward() { selectedView?.goForward() }
-    func reload() { notice = nil; selectedView?.reload() }
+    func reload() {
+        notice = nil
+        guard let view = selectedView else { return }
+        // A page that never arrived (no connection, a mistyped address) leaves nothing to
+        // reload, so ask for the tab's address again.
+        if view.url == nil, let address = store.state.selectedTab?.url, let url = URL(string: address) {
+            view.load(URLRequest(url: url))
+        } else {
+            view.reload()
+        }
+    }
     func stop() { selectedView?.stopLoading() }
 
     // MARK: - Clipping and highlights
@@ -326,8 +343,14 @@ extension BrowserController: WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        // The system reclaimed the page's memory: load it again.
-        webView.reload()
+        // The system reclaimed the page's memory. The page on screen is loaded again; one in the
+        // background waits until its tab is shown, so memory that is short isn't spent at once.
+        guard let tabID = tabID(of: webView) else { return }
+        if tabID == store.state.selectedTabID {
+            webView.reload()
+        } else {
+            letGo(tabID)
+        }
     }
 
     private func report(_ error: Error, from webView: WKWebView) {

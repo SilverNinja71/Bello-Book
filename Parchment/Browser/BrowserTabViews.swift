@@ -140,7 +140,7 @@ struct BrowserTabStrip: View {
                     .lineLimit(1)
                     .frame(maxWidth: 150, alignment: .leading)
                 Button { controller.closeTab(tab.id) } label: {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).frame(width: 18, height: 18)
+                    BrowserIcon(.closeTab, size: 11).frame(width: 18, height: 18)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
@@ -269,7 +269,7 @@ struct BrowserTabList: View {
                         .accessibilityLabel("\(row.hiddenCount) tabs folded away")
                 }
                 Button { controller.closeTab(tab.id) } label: {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).frame(width: 20, height: 20)
+                    BrowserIcon(.closeTab, size: 11).frame(width: 20, height: 20)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)

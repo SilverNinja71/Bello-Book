@@ -384,6 +384,9 @@ struct BrowserSettingsView: View {
 /// Edit one clipping template: where the note goes, what it is called, its properties and body.
 struct ClipTemplateEditor: View {
     @Binding var template: WebClipTemplate
+    /// The triggers as typed, one per line. Kept as text while editing so that a new, still
+    /// empty line isn't tidied away the moment Return is pressed.
+    @State private var triggerText = ""
 
     var body: some View {
         Form {
@@ -437,12 +440,17 @@ struct ClipTemplateEditor: View {
             }
 
             Section {
-                TextEditor(text: Binding(get: { template.triggers.joined(separator: "\n") },
-                                         set: { template.triggers = $0.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty } }))
+                TextEditor(text: $triggerText)
                     .font(.system(.callout, design: .monospaced))
                     .frame(minHeight: 70)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .onAppear { triggerText = template.triggers.joined(separator: "\n") }
+                    .onChange(of: triggerText) { _, text in
+                        template.triggers = text.components(separatedBy: "\n")
+                            .map { $0.trimmingCharacters(in: .whitespaces) }
+                            .filter { !$0.isEmpty }
+                    }
             } header: {
                 Text("Triggers")
             } footer: {

@@ -1,6 +1,13 @@
 import SwiftUI
 import PencilKit
 
+/// The two things that sit side by side in the editor. Which comes first is a setting.
+private enum EditorSlot: Identifiable {
+    case page, browser
+
+    var id: Self { self }
+}
+
 /// The notebook editor: top bar, tool palette, page list and the writing canvas.
 struct NotebookView: View {
     let notebookID: UUID
@@ -64,19 +71,22 @@ struct NotebookView: View {
                                 .frame(width: 160)
                                 Divider()
                             }
-                            if browserOpen, browser.state.settings.paneSide == .leading {
-                                browserPane(beside: page, totalWidth: proxy.size.width)
-                            }
-                            PageCanvas(notebookID: notebook.id, page: page, editor: editor, settings: settings) { block in
-                                editingBlock = block
-                            }
-                            .ignoresSafeArea(.container, edges: .bottom)
-                            // Notability-style floating tool palette.
-                            .overlay(alignment: .top) {
-                                EditorToolbar(editor: editor).padding(.top, 12)
-                            }
-                            if browserOpen, browser.state.settings.paneSide == .trailing {
-                                browserPane(beside: page, totalWidth: proxy.size.width)
+                            // The page and the browser keep who they are when the browser changes
+                            // sides, so moving it doesn't shut the settings sheet it was moved from.
+                            ForEach(browser.state.settings.paneSide == .leading ? [EditorSlot.browser, .page] : [.page, .browser]) { slot in
+                                switch slot {
+                                case .page:
+                                    PageCanvas(notebookID: notebook.id, page: page, editor: editor, settings: settings) { block in
+                                        editingBlock = block
+                                    }
+                                    .ignoresSafeArea(.container, edges: .bottom)
+                                    // Notability-style floating tool palette.
+                                    .overlay(alignment: .top) {
+                                        EditorToolbar(editor: editor).padding(.top, 12)
+                                    }
+                                case .browser:
+                                    if browserOpen { browserPane(beside: page, totalWidth: proxy.size.width) }
+                                }
                             }
                         }
                     }

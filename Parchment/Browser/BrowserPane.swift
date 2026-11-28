@@ -5,7 +5,9 @@ import WebKit
 /// so a tab keeps its page while another is on screen.
 private struct BrowserWebContent: UIViewRepresentable {
     let tabID: UUID
-    let controller: BrowserController
+    /// Observed, so the container is given a new web view whenever the controller lets one go
+    /// (a change to "desktop sites" does that to every tab at once).
+    @ObservedObject var controller: BrowserController
 
     func makeUIView(context: Context) -> UIView {
         let container = UIView()
@@ -128,9 +130,14 @@ struct BrowserPane: View {
             .hidden()
         }
         .onAppear {
+            // The setting may have been changed in the app's Settings while the pane was closed.
+            controller.settingsChanged()
+            controller.setMediaSuspended(false)
             syncAddress()
             controller.refreshSelected()
         }
+        // Closing the pane keeps its pages, but nothing should keep playing out of sight.
+        .onDisappear { controller.setMediaSuspended(true) }
         .onChange(of: selectedTab?.id) { _, _ in
             addressFocused = false
             syncAddress()
@@ -149,17 +156,19 @@ struct BrowserPane: View {
             if let tab = selectedTab { BrowserHighlightsSheet(address: tab.url, title: tab.displayTitle) }
         }
         .alert("This page says", isPresented: Binding(get: { controller.dialog != nil }, set: { showing in
-            if !showing {
-                controller.dialog?.resolve(false)
-                controller.dialog = nil
+            guard !showing, let closing = controller.dialog else { return }
+            controller.dialog = nil
+            // A button answers the page itself. This is for an alert that went away without one,
+            // and it waits a moment so that it can't get in ahead of the button. Only the first
+            // answer counts.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { closing.resolve(false) }
+        }), presenting: controller.dialog) { dialog in
+            if dialog.isConfirm {
+                Button("Cancel", role: .cancel) { dialog.resolve(false) }
             }
-        })) {
-            if controller.dialog?.isConfirm == true {
-                Button("Cancel", role: .cancel) { controller.dialog?.resolve(false) }
-            }
-            Button("OK") { controller.dialog?.resolve(true) }
-        } message: {
-            Text(controller.dialog?.message ?? "")
+            Button("OK") { dialog.resolve(true) }
+        } message: { dialog in
+            Text(dialog.message)
         }
     }
 

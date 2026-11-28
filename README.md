@@ -69,6 +69,7 @@ Your notebooks are saved inside BelloBook between runs.
   - The fix is a paid Apple Developer account. Then, in Swift Playgrounds, tap **App Settings → Upload to App Store Connect** and install it from TestFlight.
 - Files can't open in BelloBook straight from AirDrop or other apps. Use the **Import** button in the library instead.
 - In the browser pane, only `https://` pages load. Plain `http://` pages, and a server or Anki on your own network, need the Xcode build.
+- When a web page asks for a file, choose **Photo Library** or **Choose File**, not **Take Photo or Video**: the Playgrounds build has no permission to use the camera, and iPadOS closes an app that tries. (Adding the Camera and Microphone capabilities in Swift Playgrounds' **App Settings** fixes that; the Xcode build already has them.)
 
 If you change the code on the Mac, rebuild the package and AirDrop the new zip:
 

@@ -104,6 +104,8 @@ Take them on an iPad (top button + volume up) or in the Xcode iPad simulator.
 >
 > Clipping a web page into a note uses a small template engine written in JavaScript (the open-source one from Obsidian Web Clipper, MIT licence). It is part of the app's own code, runs in JavaScriptCore, is never downloaded or changed outside an app update, and has no access to the network. Its licence notices are in the app under Browser Settings → Clipping Templates → Acknowledgements.
 >
+> The camera and microphone purpose strings are there for the browser pane only: a web page's file chooser offers "Take Photo or Video", and a page may ask to record. BelloBook's own features never use the camera or microphone.
+>
 > The app asks for local network access only if the user syncs with a server on their own network, or sends flashcards to Anki on their computer (the AnkiConnect add-on). Nothing on the local network is contacted otherwise.
 
 ## Age rating

@@ -5,7 +5,7 @@ import PencilKit
 
 /// Something in the browser you can replace with your own drawing.
 enum BrowserArt: String, CaseIterable, Identifiable {
-    case back, forward, reload, stop, newTab, closeTab, bookmark, bookmarked, clip, highlight, menu, home
+    case back, forward, reload, stop, newTab, closeTab, bookmark, bookmarked, clip, menu
     /// A strip drawn across the toolbar, behind its buttons.
     case toolbarBackdrop
     /// A picture for the page a new tab starts on.
@@ -24,9 +24,7 @@ enum BrowserArt: String, CaseIterable, Identifiable {
         case .bookmark: return "Bookmark"
         case .bookmarked: return "Bookmarked"
         case .clip: return "Clip"
-        case .highlight: return "Highlight"
         case .menu: return "Menu"
-        case .home: return "Start Page"
         case .toolbarBackdrop: return "Toolbar Backdrop"
         case .startPage: return "Start Page Picture"
         }
@@ -44,9 +42,7 @@ enum BrowserArt: String, CaseIterable, Identifiable {
         case .bookmark: return "bookmark"
         case .bookmarked: return "bookmark.fill"
         case .clip: return "paperclip"
-        case .highlight: return "highlighter"
         case .menu: return "ellipsis.circle"
-        case .home: return "house"
         case .toolbarBackdrop: return "rectangle.and.pencil.and.ellipsis"
         case .startPage: return "photo"
         }
@@ -167,7 +163,12 @@ final class BrowserThemeStore: ObservableObject {
             remove(art)
             return
         }
-        let image = drawing.image(from: CGRect(origin: .zero, size: art.canvasSize), scale: 3)
+        // Drawn as on a light sheet, whatever the iPad is set to: in Dark Mode PencilKit would
+        // otherwise turn dark ink light, and the saved picture would come out in other colors.
+        var image = UIImage()
+        UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+            image = drawing.image(from: CGRect(origin: .zero, size: art.canvasSize), scale: 3)
+        }
         try? drawing.dataRepresentation().write(to: inkURL(art), options: .atomic)
         try? image.pngData()?.write(to: imageURL(art), options: .atomic)
         images[art.rawValue] = image
@@ -223,6 +224,7 @@ private struct ThemeDrawingCanvas: UIViewRepresentable {
     func makeUIView(context: Context) -> PKCanvasView {
         let canvas = PKCanvasView()
         canvas.drawingPolicy = .anyInput // a finger works too; there is nothing to scroll here
+        canvas.overrideUserInterfaceStyle = .light // the sheet is always light, so ink keeps its color
         canvas.backgroundColor = .clear
         canvas.isOpaque = false
         canvas.isScrollEnabled = false
@@ -347,6 +349,8 @@ struct BrowserArtEditor: View {
                 drawing = theme.drawing(for: art)
             }
         }
+        // A finger draws here, so a downward stroke mustn't pull the sheet shut.
+        .interactiveDismissDisabled()
         .wideSheet()
     }
 }
