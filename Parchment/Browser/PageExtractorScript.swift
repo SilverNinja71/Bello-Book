@@ -59,35 +59,47 @@ struct ClippedPage: Codable, Equatable {
     }
 }
 
-/// The script BelloBook's browser adds to every page. It does nothing until asked: `extract`
-/// reads the page for clipping, and the highlight functions mark passages.
+/// The script BelloBook's browser runs in a page when you clip or highlight: `extract` reads the
+/// page, and the highlight functions mark passages.
+///
+/// Nothing is left behind in the page between calls. Each call runs the whole script afresh and
+/// uses what it returns, so a page can't swap in functions of its own for BelloBook to call.
 ///
 /// It is kept as text inside this Swift file, not as a separate .js resource, because the
 /// Swift Playgrounds build only carries Swift files. Tools/test_page_extractor.js lifts it out
 /// from between the two marker comments and runs it against sample pages in a real browser.
 enum PageExtractorScript {
 
-    /// JavaScript that asks the page for its details. `selectors` are the CSS selectors the
-    /// chosen template uses in `{{selector:…}}` variables.
-    static func extractCall(selectors: [String] = []) -> String {
-        let list = (try? JSONSerialization.data(withJSONObject: selectors)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
-        return "JSON.stringify(window.__bellobook.extract({ selectors: \(list) }))"
+    private static func json(_ strings: [String]) -> String {
+        (try? JSONSerialization.data(withJSONObject: strings)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
     }
 
-    /// JavaScript that marks the selected text and hands it back.
-    static let highlightSelectionCall = "window.__bellobook.highlightSelection()"
+    /// The script as a JavaScript expression whose value is the object holding its functions.
+    private static var page: String { "(\n" + source + "\n)" }
 
-    /// JavaScript that marks these passages again on a page that was highlighted before.
+    /// JavaScript that reads the page and gives its details as JSON text. `selectors` are the
+    /// CSS selectors the chosen template uses in `{{selector:…}}` variables.
+    static func extractCall(selectors: [String] = []) -> String {
+        "JSON.stringify(\(page).extract({ selectors: \(json(selectors)) }))"
+    }
+
+    /// JavaScript that marks the selected text and gives it back.
+    static var highlightSelectionCall: String { "String(\(page).highlightSelection())" }
+
+    /// JavaScript that marks these passages again on a page that was highlighted before, and
+    /// gives back how many it found.
     static func applyHighlightsCall(_ texts: [String]) -> String {
-        let list = (try? JSONSerialization.data(withJSONObject: texts)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
-        return "window.__bellobook.applyHighlights(\(list))"
+        "String(\(page).applyHighlights(\(json(texts))))"
+    }
+
+    /// JavaScript that takes every mark off the page and puts these back.
+    static func resetHighlightsCall(_ texts: [String]) -> String {
+        "(function (page) { page.clearHighlights(); return String(page.applyHighlights(\(json(texts)))); })(\(page))"
     }
 
     static let source = #"""
     // <page-extractor>
     (function () {
-      if (window.__bellobook) return;
-
       const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG", "CANVAS", "IFRAME", "OBJECT", "EMBED",
         "FORM", "BUTTON", "INPUT", "SELECT", "TEXTAREA", "NAV", "ASIDE", "DIALOG", "MENU", "HEAD", "LINK", "META"]);
       const BLOCKS = new Set(["DIV", "SECTION", "ARTICLE", "MAIN", "HEADER", "FOOTER", "DETAILS", "SUMMARY", "DL", "DT", "DD",
@@ -518,8 +530,8 @@ enum PageExtractorScript {
         });
       }
 
-      window.__bellobook = { extract, toMarkdown, highlightSelection, applyHighlights, clearHighlights };
-    })();
+      return { extract, toMarkdown, highlightSelection, applyHighlights, clearHighlights };
+    })()
     // </page-extractor>
     """#
 }

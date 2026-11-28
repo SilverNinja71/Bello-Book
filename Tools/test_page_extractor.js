@@ -90,10 +90,11 @@ const plain = `<!doctype html><html><head><title>Notes on Rivers</title></head><
     const body = url.includes("/rivers") ? plain : article;
     route.fulfill({ contentType: "text/html; charset=utf-8", body });
   });
+  // The script is an expression whose value is the object holding its functions. BelloBook runs
+  // it afresh for every call; here it is run once per page and kept, to call its parts directly.
   const open = async (address) => {
     await page.goto(address);
-    await page.evaluate(script);
-    await page.evaluate(script); // adding it twice must be harmless
+    await page.evaluate("window.__bellobook = (\n" + script + "\n)");
   };
   const extract = (options) => page.evaluate((o) => JSON.parse(JSON.stringify(window.__bellobook.extract(o))), options || {});
 

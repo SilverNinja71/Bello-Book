@@ -86,8 +86,6 @@ final class BrowserController: NSObject, ObservableObject {
         // Sites decide what to send by this name; without a Safari-like one, many send a
         // cut-down page or refuse sign-in.
         configuration.applicationNameForUserAgent = desktop ? "Version/17.4 Safari/605.1.15" : "Version/17.4 Mobile/15E148 Safari/604.1"
-        configuration.userContentController.addUserScript(
-            WKUserScript(source: PageExtractorScript.source, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
 
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = self
@@ -250,14 +248,12 @@ final class BrowserController: NSObject, ObservableObject {
 
     // MARK: - Clipping and highlights
 
-    /// Runs a script in the selected tab and gives back its result as text.
+    /// Runs one of the page script's calls in the selected tab and gives back its result, which
+    /// is always text.
     private func run(_ script: String) async -> String? {
         guard let view = selectedView else { return nil }
-        // The page script is added to every page as it loads; adding it again here costs
-        // nothing and covers a page that was open before the script existed.
-        let whole = PageExtractorScript.source + "\n;String(" + script + ")"
         return await withCheckedContinuation { continuation in
-            view.evaluateJavaScript(whole) { result, _ in
+            view.evaluateJavaScript(script) { result, _ in
                 continuation.resume(returning: result as? String)
             }
         }
@@ -285,7 +281,7 @@ final class BrowserController: NSObject, ObservableObject {
         store.state.removeHighlight(highlight.id, from: address)
         guard store.state.selectedTab?.url == address else { return }
         let rest = store.state.highlights(for: address).map(\.text)
-        Task { _ = await run("(window.__bellobook.clearHighlights(), " + PageExtractorScript.applyHighlightsCall(rest) + ")") }
+        Task { _ = await run(PageExtractorScript.resetHighlightsCall(rest)) }
     }
 
     // MARK: - Privacy
