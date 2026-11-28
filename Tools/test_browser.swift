@@ -258,6 +258,14 @@ struct BrowserTests {
             equal(summary(document("b").merged(with: document("a"), now: now)), expected, name + " (other way round)")
         }
 
+        // The same bookmark, made at different times in two browsers, settles on the earlier date
+        // whichever way round the files are merged.
+        let early = BrowserSyncDocument.Entry(url: "https://a.example/", title: "A", folder: [], added: 100, modified: 500, deleted: false)
+        var late = early
+        late.added = 400
+        equal(BrowserSyncDocument.newer(early, late).added, 100)
+        equal(BrowserSyncDocument.newer(late, early).added, 100)
+
         // Two devices, end to end.
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         var ipad = BrowserState()
@@ -265,6 +273,11 @@ struct BrowserTests {
         ipad.addBookmark(title: "Obsidian", url: "https://obsidian.md/", folder: ["Tools"], now: start)
         let first = BrowserSyncDocument.sync(state: &ipad, remote: nil, deviceID: "ipad", deviceName: "iPad", now: start)
         check(first != nil, "the first sync writes the file")
+        equal(first.flatMap(BrowserSyncDocument.decode)?.devices["ipad"]?.tabs.map(\.url), ["https://ipad.example/"], "open tabs are shared")
+        var privately = ipad
+        privately.settings.shareOpenTabs = false
+        equal(BrowserSyncDocument(state: privately, deviceID: "ipad", deviceName: "iPad", now: start).devices["ipad"]?.tabs.count, 0,
+              "unless sharing tabs is turned off")
 
         // Chrome adds a bookmark, renames one and reports a tab.
         var remote = BrowserSyncDocument.decode(first ?? Data()) ?? BrowserSyncDocument()
@@ -363,6 +376,32 @@ struct BrowserTests {
         inline.frontmatter = ""
         check(ObsidianURL.saving(inline, vault: "", inline: true)?.absoluteString.hasSuffix("&content=a%20%26%20b") == true, "legacy: the note in the link")
         equal(ObsidianURL.encode("a/b c?d=é'()*!~"), "a%2Fb%20c%3Fd%3D%C3%A9'()*!~", "the same escaping as encodeURIComponent")
+
+        // Adding to a note that already exists.
+        let existing = "---\ntitle: \"Reading list\"\n---\nFirst entry.\n\n"
+        var adding = clip
+        adding.content = "New entry."
+        adding.behavior = .appendSpecific
+        equal(adding.combined(withExisting: existing), "---\ntitle: \"Reading list\"\n---\nFirst entry.\n\nNew entry.\n", "append")
+        adding.behavior = .prependSpecific
+        equal(adding.combined(withExisting: existing), "---\ntitle: \"Reading list\"\n---\nNew entry.\n\nFirst entry.\n\n", "prepend goes below the frontmatter")
+        equal(adding.combined(withExisting: "Plain note."), "New entry.\n\nPlain note.", "prepend, no frontmatter")
+        adding.behavior = .overwrite
+        equal(adding.combined(withExisting: existing), adding.fullContent, "overwrite")
+
+        // The quote card typed onto the notebook page.
+        var quoted = samplePage()
+        quoted.selection = "Spring tides are the highest.\n\nNeap tides are the lowest."
+        equal(ClipCard.text(for: quoted, highlights: []), """
+        > [!quote] How Tides Work: A [Short] Guide?
+        > Spring tides are the highest.
+        >
+        > Neap tides are the lowest.
+        >
+        > Example Science · \(quoted.url)
+        """, "quote card")
+        check(ClipCard.text(for: samplePage(), highlights: [BrowserHighlight(text: "marked")]).contains("> marked\n"), "highlights when nothing is selected")
+        check(ClipCard.text(for: samplePage(), highlights: []).contains("> Why the sea rises"), "else the page's description")
 
         // Linking a clipping back to the notebook that was open.
         var linked = context
@@ -508,6 +547,7 @@ struct BrowserTests {
         equal(pick("https://m.example.org/news/today"), "Pattern")
         equal(pick("https://elsewhere.example/", samplePage().schema), "Recipe")
         equal(pick("https://elsewhere.example/"), "General", "no match: the first template")
+        check(WebClipTemplate.triggered(url: "https://elsewhere.example/", schemaJSON: "[]", in: all) == nil, "and no trigger claims the page")
         equal(WebClipTemplate(name: "S").selectorRequests, [])
         var asking = WebClipTemplate(name: "Asks")
         asking.noteContentFormat = "{{selector:h2|join}} {{selectorHtml:.lede}} {{ selector:img.hero?src ?? \"none\" }} {{selector:h2}}"

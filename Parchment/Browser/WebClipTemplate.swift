@@ -190,9 +190,14 @@ struct WebClipTemplate: Codable, Identifiable, Equatable {
 
     // MARK: Choosing a template for a page
 
-    /// The template whose triggers match the page: the longest matching address prefix first,
-    /// then regular expressions, then schema rules. With no match, the first template.
+    /// The template for a page: the one its triggers pick, or else the first in the list.
     static func matching(url: String, schemaJSON: String, in templates: [WebClipTemplate]) -> WebClipTemplate? {
+        triggered(url: url, schemaJSON: schemaJSON, in: templates) ?? templates.first
+    }
+
+    /// The template whose triggers match the page, if any does: the longest matching address
+    /// prefix first, then regular expressions, then schema rules.
+    static func triggered(url: String, schemaJSON: String, in templates: [WebClipTemplate]) -> WebClipTemplate? {
         var bestPrefix: (template: WebClipTemplate, length: Int)?
         for template in templates {
             for trigger in template.triggers.map({ $0.trimmingCharacters(in: .whitespaces) }) where !trigger.isEmpty {
@@ -216,7 +221,7 @@ struct WebClipTemplate: Codable, Identifiable, Equatable {
                 if schema.matches(trigger: trigger) { return template }
             }
         }
-        return templates.first
+        return nil
     }
 
     /// The CSS selectors this template asks the page for ({{selector:…}} and {{selectorHtml:…}}),
@@ -289,6 +294,52 @@ extension WebClipTemplate {
                             content: engine.render(noteContentFormat),
                             behavior: behavior,
                             vault: vault)
+    }
+}
+
+extension RenderedClip {
+
+    /// The note's text once this clip has been added to a note that already exists: at the
+    /// bottom, at the top (below the note's own frontmatter), or in its place.
+    func combined(withExisting existing: String) -> String {
+        switch behavior {
+        case .create, .overwrite:
+            return fullContent
+        case .appendSpecific, .appendDaily:
+            let kept = existing.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression)
+            return kept.isEmpty ? content + "\n" : kept + "\n\n" + content + "\n"
+        case .prependSpecific, .prependDaily:
+            // The existing note keeps its frontmatter where it is; the clip goes right below it.
+            if existing.hasPrefix("---\n"),
+               let close = existing.range(of: "\n---\n", range: existing.index(existing.startIndex, offsetBy: 3)..<existing.endIndex) {
+                let rest = existing[close.upperBound...].replacingOccurrences(of: "^\\s+", with: "", options: .regularExpression)
+                return String(existing[..<close.upperBound]) + content + "\n\n" + rest
+            }
+            return content + "\n\n" + existing
+        }
+    }
+}
+
+/// What a clip looks like when it is typed onto the notebook page beside the browser: a quote
+/// with its source, short enough to sit among handwritten notes.
+enum ClipCard {
+    static let longestQuote = 1200
+
+    static func text(for page: ClippedPage, highlights: [BrowserHighlight]) -> String {
+        var quote = page.selection.trimmingCharacters(in: .whitespacesAndNewlines)
+        if quote.isEmpty { quote = highlights.map(\.text).joined(separator: "\n\n") }
+        if quote.isEmpty { quote = page.description.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if quote.count > longestQuote { quote = String(quote.prefix(longestQuote)).trimmingCharacters(in: .whitespaces) + "…" }
+
+        let title = page.title.isEmpty ? AddressResolver.displayText(for: page.url) : page.title
+        var lines = ["> [!quote] " + title.replacingOccurrences(of: "\n", with: " ")]
+        if !quote.isEmpty {
+            lines += quote.components(separatedBy: "\n").map { $0.isEmpty ? ">" : "> " + $0 }
+            lines.append(">")
+        }
+        let source = [page.site, page.url].filter { !$0.isEmpty }.joined(separator: " · ")
+        lines.append("> " + source)
+        return lines.joined(separator: "\n")
     }
 }
 

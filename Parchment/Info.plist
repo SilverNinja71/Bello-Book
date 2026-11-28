@@ -88,7 +88,13 @@
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
 	</dict>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>obsidian</string>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>BelloBook connects to a server or to Anki on your own network when you ask it to sync or send flashcards.</string>
 	<key>UIFileSharingEnabled</key>

@@ -101,7 +101,10 @@ struct BrowserSyncDocument: Codable, Equatable {
         if a.modified != b.modified { return a.modified > b.modified ? a : b }
         if a.deleted != b.deleted { return a.deleted ? b : a }
         if a.title != b.title { return a.title < b.title ? a : b }
-        return a.folder.joined(separator: "/") <= b.folder.joined(separator: "/") ? a : b
+        let folderA = a.folder.joined(separator: "/"), folderB = b.folder.joined(separator: "/")
+        if folderA != folderB { return folderA < folderB ? a : b }
+        // Each browser dates a bookmark from when it made its own copy: keep the earliest.
+        return a.added <= b.added ? a : b
     }
 
     /// A fixed order for the file: by folder, then by when the bookmark was added, then by address.
@@ -134,7 +137,9 @@ struct BrowserSyncDocument: Codable, Equatable {
         }
         bookmarks.sort(by: Self.inOrder)
 
-        let tabs = state.tabs.filter { $0.url.hasPrefix("http") }.map { Tab(url: $0.url, title: $0.displayTitle) }
+        let tabs = state.settings.shareOpenTabs
+            ? state.tabs.filter { $0.url.hasPrefix("http") }.map { Tab(url: $0.url, title: $0.displayTitle) }
+            : []
         devices[deviceID] = Device(name: deviceName, kind: "bellobook",
                                    updated: now.timeIntervalSince1970.rounded(), tabs: tabs)
     }

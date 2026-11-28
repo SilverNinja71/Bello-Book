@@ -162,6 +162,13 @@ struct BrowserSettings: Codable, Equatable {
     var clipDestination: ClipDestination = .obsidianApp
     /// Adds a link back to the notebook that was open when the page was clipped.
     var linkClippingsToNotebook = true
+    /// Hands the note to Obsidian on the clipboard, as Obsidian Web Clipper does. Off sends it
+    /// inside the link instead, which needs no paste permission but only suits short notes.
+    var obsidianUsesClipboard = true
+    /// Saves the note in Obsidian without opening it there.
+    var obsidianSavesSilently = false
+    /// Lists this browser's open tabs in the file shared with other browsers.
+    var shareOpenTabs = true
 
     init() {}
 
@@ -192,6 +199,9 @@ struct BrowserSettings: Codable, Equatable {
         obsidianVault = (try? c.decodeIfPresent(String.self, forKey: .obsidianVault)) ?? d.obsidianVault
         clipDestination = (try? c.decodeIfPresent(ClipDestination.self, forKey: .clipDestination)) ?? d.clipDestination
         linkClippingsToNotebook = (try? c.decodeIfPresent(Bool.self, forKey: .linkClippingsToNotebook)) ?? d.linkClippingsToNotebook
+        obsidianUsesClipboard = (try? c.decodeIfPresent(Bool.self, forKey: .obsidianUsesClipboard)) ?? d.obsidianUsesClipboard
+        obsidianSavesSilently = (try? c.decodeIfPresent(Bool.self, forKey: .obsidianSavesSilently)) ?? d.obsidianSavesSilently
+        shareOpenTabs = (try? c.decodeIfPresent(Bool.self, forKey: .shareOpenTabs)) ?? d.shareOpenTabs
     }
 
     /// The pane's share of the editor, kept inside sensible limits.

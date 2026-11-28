@@ -44,6 +44,7 @@ BelloBook is a community project, and contributions of every size are welcome. S
 - **Subjects**: a Notability-style sidebar files notebooks into subjects, and lets you study a whole subject at once.
 - **Import PDFs** and write on them. Export any notebook as a PDF or as a `.parchment` file you can AirDrop.
 - **Sync** to iCloud Drive, OneDrive, Google Drive, Dropbox, WebDAV/Nextcloud, your own self-hosted server, an Obsidian vault, or any storage app in the Files app (Box, pCloud, Proton Drive…). You sign in, then save notes in any folder you choose. You can **sync to several places at once**, and each one keeps a full copy. Flashcards, study progress, subjects and your drawn theme are backed up along with the notebooks.
+- **A browser beside the page**: tap the globe in a notebook and a web browser opens next to what you're writing. It searches with Google, clips pages into Obsidian, shares bookmarks and tabs with Chrome, and you can restyle it down to drawing your own icons. See [Browse beside your notes](#5-browse-beside-your-notes).
 - **In a browser**: a web version of the Work Checker, Textbook view and flashcards lives in [`docs/`](docs/). See [Try it in a browser](#4-try-it-in-a-browser).
 - **Personalization Kit**: a sheet you draw on to replace the app's name, logo, toolbar icons, notebook covers and title lettering with your own drawings.
 
@@ -67,6 +68,7 @@ Your notebooks are saved inside BelloBook between runs.
 - BelloBook runs inside Swift Playgrounds, so it doesn't get its own Home Screen icon.
   - The fix is a paid Apple Developer account. Then, in Swift Playgrounds, tap **App Settings → Upload to App Store Connect** and install it from TestFlight.
 - Files can't open in BelloBook straight from AirDrop or other apps. Use the **Import** button in the library instead.
+- In the browser pane, only `https://` pages load. Plain `http://` pages, and a server or Anki on your own network, need the Xcode build.
 
 If you change the code on the Mac, rebuild the package and AirDrop the new zip:
 
@@ -168,6 +170,7 @@ Each notebook is saved as one `.parchment` file in that folder, with its Media V
 - Deleting a notebook on the iPad never deletes the cloud copy.
 - When *Sync Automatically* is on, BelloBook syncs 15 seconds after you stop writing, and again when you open or leave the app.
 - Turn on *Also Save PDF Copies* to save a readable PDF next to each notebook.
+- Once you have used the browser, its bookmarks and open tabs are saved alongside as `BelloBook Browser.json` (see [Browse beside your notes](#5-browse-beside-your-notes)).
 - The first time an iPad syncs with a place that already has flashcards and study progress, the two are merged, so nothing made on either side is lost.
 
 **Your own server (BelloBook / Amphi Server):**
@@ -233,11 +236,45 @@ Everything is saved in the browser's own storage, so it is still there after a r
 
 The web version keeps its own library; it does not read `.parchment` files from the iPad app.
 
+## 5. Browse beside your notes
+
+In a notebook, tap the **globe** in the top bar. The browser opens beside the page; drag the bar between them to resize it, and tap the globe again to close it. It stays open as you move between notebooks, and its tabs are still there next time.
+
+This is BelloBook's own browser. It is not Chrome: like every browser on iPad it is built on the web engine iPadOS provides (WebKit). Type words in the address bar to search with **Google**, or an address to go straight there. You can switch to DuckDuckGo, Bing, Brave Search or any search address under **Browser Settings → Search**.
+
+**Tabs, three ways** (browser menu → Top / Vertical / Tree Tabs):
+- **Top**: a strip of tabs above the page.
+- **Vertical**: a list down the side.
+- **Tree**: a list down the side where a tab opened from a link sits under the tab it came from. Tap the arrow to fold away everything under a tab. Long-press a tab to move it in or out a level, pin it, or close it together with the tabs under it.
+
+**Make it yours** (browser menu → Browser Settings):
+- **Layout**: which side of the page the browser sits on, which side the tab list sits on and how wide it is, toolbar at the top or bottom, compact or comfortable spacing, rounded, pill or square tabs, and lines, dots or plain indents for the tree.
+- **Look**: seven color sets, or pick your own accent, toolbar and selected-tab colors.
+- **Draw Your Own Theme**: draw each toolbar icon, a backdrop that runs across the toolbar, and a picture for the start page, with Apple Pencil. Your drawings replace the standard look right away and can be redrawn any time.
+
+**Clipping to Obsidian.** Tap the **paperclip** to clip the page you're on. BelloBook finds the article, turns it into Markdown and shows you the note before it goes anywhere. Select text first to clip just that. Notes are built by clipping templates in the same format as [Obsidian Web Clipper](https://obsidian.md/clipper): the same `{{variables}}`, `|filters`, properties and triggers, and the same default template, so a clip made here looks like one made with the extension on your computer.
+- **Send it to** the **Obsidian app** (handed over on the clipboard, the way Web Clipper does it), straight into your **vault folder** (if an Obsidian Vault is one of your sync places; Obsidian doesn't need to be open), onto the **notebook page** beside the browser as a quote with its source, or out through the **share sheet** as a `.md` file.
+- **Your Web Clipper templates work here.** In the extension, go to Settings → Templates → ⋯ → **Export**, get the `-clipper.json` file onto the iPad, and import it under **Browser Settings → Clipping Templates**. You can also edit templates on the iPad and export them back.
+- **Highlights**: select text, then browser menu → **Highlight Selection**. Highlights are remembered per page, shown again when you come back, written into clips as `==highlighted==`, and available to templates as `{{highlights}}`.
+- **Linked to your notebook**: with *Link Clips to the Open Notebook* on, each clip gets a `notebook` property pointing at the notebook you had open, which is its own note in the vault if you sync with an Obsidian Vault.
+- If Obsidian says it can't read the clipboard, open iPad **Settings → Apps → Obsidian** and set **Paste from Other Apps** to **Allow**.
+- Not covered: Web Clipper's AI Interpreter prompts are left blank, a few rarely used filters are skipped, and pictures are linked to where they live on the web, not copied.
+
+**Chrome.** Google keeps Chrome's own sync closed to other browsers, so no other browser can sign in to it. BelloBook shares with Chrome in two other ways:
+- **Once, by file**: in Chrome open Bookmark Manager → ⋮ → **Export bookmarks**, then **Browser Settings → Google Chrome → Import Bookmarks from Chrome**. **Export Bookmarks for Chrome** makes a file Chrome can import.
+- **Kept in step, with the companion extension**: BelloBook writes its bookmarks and open tabs to a small file, `BelloBook Browser.json`, in each place it syncs with. The **BelloBook Companion** extension in [`Tools/ChromeCompanion`](Tools/ChromeCompanion) makes Chrome read and write the same file, so a bookmark added, renamed, moved or removed in one browser follows in the other, and each shows the other's open tabs.
+  1. Sync BelloBook with a folder Chrome can reach by web address: **WebDAV / Nextcloud** or your own server (section 3).
+  2. In Chrome open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the `Tools/ChromeCompanion` folder.
+  3. Open the extension's **Options**, enter the same folder address, username and password you gave BelloBook, and choose **Save & Sync**.
+- What is shared is bookmarks and open tabs. History, passwords and site sign-ins are not shared in either direction. Turn off **Share My Open Tabs** to keep this iPad's tabs out of the file. A bookmark removed in one browser is removed in the other for up to 90 days afterwards; a browser that hasn't synced for longer than that brings its old bookmarks back.
+
+Cookies, cached pages and history stay on the iPad and are cleared with **Browser Settings → Clear Browsing Data**.
+
 ---
 
 ## How it's built
 
-SwiftUI and PencilKit, iPadOS 17+, with no third-party dependencies.
+SwiftUI, PencilKit and WebKit, iPadOS 17+, with no third-party dependencies.
 
 The project uses Xcode's synced folders, so any new `.swift` file you add under `Parchment/` is compiled automatically.
 
@@ -254,8 +291,11 @@ Parchment/
   Settings/         Settings, Sync settings, folder browser, Personalize settings
   Study/            Recall practice, Anki-style flashcards, spaced-repetition scheduling, Anki export, audio deck
   Personalization/  Kit layout (shared with the Mac tool), kit PDF, extracting drawings, themed icons/text
+  Browser/          The browser pane: tab tree, bookmarks, Chrome bookmark files and sync file, Obsidian Web
+                    Clipper templates, the page-reading script, web views, tab layouts, theme studio, settings
 Tools/              Mac command-line tools: kit generator, app icon generator, Swift Playgrounds packager,
-                    and the Work Checker tests
+                    and the tests
+Tools/ChromeCompanion/  The Chrome extension that keeps Chrome's bookmarks and tabs in step with BelloBook
 docs/               The web version, the privacy policy and the App Store listing
 Kit/                The ready-to-AirDrop Personalization Kit
 Playground/         Generated Swift Playgrounds package (Parchment.swiftpm + zip); don't edit, re-run the packager
@@ -274,6 +314,22 @@ swiftc -parse-as-library -o /tmp/work_checker_test Tools/test_work_checker.swift
 ```bash
 node Tools/test_web_checker.js
 ```
+
+The browser's logic (tab tree, address bar, Chrome's bookmark file, sync, clipping templates) is kept free of UIKit so it can be tested the same way. The Chrome companion has to pass the same sync cases (`Tools/browser_sync_cases.json`), and the script that reads web pages is tested in a real browser.
+
+```bash
+swiftc -parse-as-library -o /tmp/browser_test Tools/test_browser.swift Parchment/Browser/BrowserModels.swift Parchment/Browser/AddressResolver.swift Parchment/Browser/ChromeBookmarks.swift Parchment/Browser/BrowserSyncDocument.swift Parchment/Browser/WebClipTemplate.swift Parchment/Browser/ClipFilters.swift Parchment/Browser/PageExtractorScript.swift && /tmp/browser_test
+```
+
+```bash
+node Tools/test_chrome_companion.js
+```
+
+```bash
+node Tools/test_page_extractor.js
+```
+
+The last one needs Playwright (`npm install playwright && npx playwright install chromium`).
 
 ## What's different from MyScript (for now)
 

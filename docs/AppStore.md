@@ -63,6 +63,13 @@ PDFs, COVERS AND SYNC
 • Beautiful covers: colors, finishes, a cover library, or your own photo
 • Sync to iCloud Drive, a WebDAV server, your own server, an Obsidian vault or other storage apps, and to several places at once
 
+A BROWSER BESIDE YOUR NOTES
+• Look things up without leaving the page you're writing on
+• Tabs along the top, down the side, or as a tree
+• Clip articles into Obsidian with your own Web Clipper templates
+• Bring your bookmarks from Chrome
+• Draw your own browser icons and theme
+
 MAKE IT YOURS
 • Draw your own icons, covers and alphabet in the Personalization Kit, and BelloBook uses them everywhere
 
@@ -93,7 +100,13 @@ Take them on an iPad (top button + volume up) or in the Xcode iPad simulator.
 
 > BelloBook is a free, offline handwriting notes app. No account is needed. On first launch it opens a "Welcome to BelloBook" notebook with a guided tour. Handwriting conversion, math solving and search run on-device with Apple's Vision framework. Cloud sync is optional; iCloud Drive and WebDAV work without sign-in to our servers (we have none). There are no in-app purchases.
 >
+> The app includes a web browser pane (WebKit) beside the notebook page, which is why Unrestricted Web Access is declared. It uses Google as its default search engine and has no accounts of its own.
+>
 > The app asks for local network access only if the user syncs with a server on their own network, or sends flashcards to Anki on their computer (the AnkiConnect add-on). Nothing on the local network is contacted otherwise.
+
+## Age rating
+
+The browser pane opens any website, so answer **Yes** to **Unrestricted Web Access** in the age rating questions. Apple then rates the app **17+** (the same as every app with a web browser). If a lower rating matters more than the browser, the browser would have to be left out of the App Store build.
 
 ## Before you submit (checklist)
 
