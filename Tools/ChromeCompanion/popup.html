@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font: 13px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2430; background: #fbf9f5; margin: 0; padding: 14px; width: 300px; }
+    h1 { font: 700 15px Georgia, serif; margin: 0 0 6px; }
+    #status { color: #5b6272; margin-bottom: 10px; }
+    #status.problem { color: #c0392b; }
+    button { padding: 6px 12px; border: 0; border-radius: 8px; background: #0a60ff; color: #fff; font: 600 12px inherit; cursor: pointer; }
+    a { color: #0a60ff; text-decoration: none; margin-left: 10px; }
+    h2 { font: 600 11px inherit; text-transform: uppercase; letter-spacing: .04em; color: #5b6272; margin: 14px 0 4px; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li a { display: block; margin: 0; padding: 4px 0; color: #1f2430; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    li a:hover { color: #0a60ff; }
+  </style>
+</head>
+<body>
+  <h1>BelloBook Companion</h1>
+  <div id="status" role="status">Not set up yet.</div>
+  <button id="sync">Sync Now</button><a href="#" id="options">Options</a>
+  <div id="devices"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

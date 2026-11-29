@@ -242,7 +242,82 @@ final class SyncEngine: ObservableObject {
         // 4. Flashcards, study progress, subjects and the drawn theme.
         status = .syncing("Backing up your study data…")
         try await syncLibrary(in: remoteItems, with: provider, folder: folder)
+
+        // 5. The browser's bookmarks and open tabs. A problem here is reported in the browser's
+        //    own settings and never holds up the notebooks.
+        do {
+            try await syncBrowser(in: remoteItems, with: provider, folder: folder)
+            BrowserStore.shared.syncProblem = nil
+        } catch {
+            BrowserStore.shared.syncProblem = "Bookmarks didn't sync with \(provider.service.title): \(error.localizedDescription)"
+        }
         persist()
+    }
+
+    /// Shares bookmarks and open tabs through one small file, "BelloBook Browser.json". The
+    /// Chrome companion extension reads and writes the same file.
+    private func syncBrowser(in remoteItems: [RemoteItem], with provider: CloudProvider, folder: RemoteFolder) async throws {
+        let browser = BrowserStore.shared
+        let remote = remoteItems.first { !$0.isFolder && $0.name == BrowserSyncDocument.fileName }
+        guard remote != nil || browser.hasSomethingToSync else { return }
+
+        var existing: Data?
+        if let remote { existing = try await provider.download(remote) }
+        guard let changed = browser.sync(remote: existing) else { return }
+        status = .syncing("Syncing bookmarks…")
+        _ = try await provider.upload(changed, named: BrowserSyncDocument.fileName, to: folder, replacing: remote)
+    }
+
+    /// Writes a clipped web page into the Obsidian vault folder BelloBook syncs with, in the
+    /// folder its template names. Returns the file name it was saved under.
+    @discardableResult
+    func saveClipping(_ clip: RenderedClip) async throws -> String {
+        guard let connection = connections.first(where: { $0.service == .obsidianVault }) else {
+            throw ParchmentError.notConfigured("Connect an Obsidian Vault in Settings → Account & Backup first.")
+        }
+        guard !clip.behavior.isDaily else {
+            throw ParchmentError.sync("Daily notes need the Obsidian app, which knows where they live. Choose Obsidian App for this template.")
+        }
+        let vault = provider(for: .obsidianVault)
+
+        // Walk down the template's folder ("Clippings/Science"), making what isn't there yet.
+        var folder = connection.folder
+        for name in clip.path.split(separator: "/").map(String.init) where name != "." && name != ".." {
+            let safeName = NotebookStore.safeFileName(name)
+            let items = try await vault.list(folder)
+            if let found = items.first(where: { $0.isFolder && $0.name.caseInsensitiveCompare(safeName) == .orderedSame }) {
+                folder = folder.child(found)
+            } else {
+                folder = try await vault.createFolder(named: safeName, in: folder)
+            }
+        }
+
+        let items = try await vault.list(folder).filter { !$0.isFolder }
+        func item(named name: String) -> RemoteItem? {
+            items.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+        }
+        var name = clip.noteName + ".md"
+        let existing = item(named: name)
+
+        switch clip.behavior {
+        case .create:
+            // A new note never replaces one with the same name: it gets a number, as in Obsidian.
+            var counter = 1
+            while item(named: name) != nil {
+                name = "\(clip.noteName) \(counter).md"
+                counter += 1
+            }
+            _ = try await vault.upload(Data(clip.fullContent.utf8), named: name, to: folder, replacing: nil)
+        case .overwrite:
+            _ = try await vault.upload(Data(clip.fullContent.utf8), named: name, to: folder, replacing: existing)
+        case .appendSpecific, .prependSpecific, .appendDaily, .prependDaily:
+            var text = clip.fullContent
+            if let existing {
+                text = clip.combined(withExisting: String(decoding: try await vault.download(existing), as: UTF8.self))
+            }
+            _ = try await vault.upload(Data(text.utf8), named: name, to: folder, replacing: existing)
+        }
+        return name
     }
 
     private static let markdownNotesKey = "sync.obsidianNotes"

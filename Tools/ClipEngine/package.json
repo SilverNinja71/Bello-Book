@@ -1,0 +1,16 @@
+{
+  "name": "bellobook-clip-engine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Builds Parchment/Browser/ClipEngineBundle.swift: Obsidian Web Clipper's template engine (knap) for BelloBook's browser.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs && node make_cases.mjs"
+  },
+  "dependencies": {
+    "knap": "0.6.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

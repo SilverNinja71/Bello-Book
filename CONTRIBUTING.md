@@ -40,6 +40,10 @@ swiftc -parse-as-library -o /tmp/work_checker_test Tools/test_work_checker.swift
 node Tools/test_web_checker.js
 ```
 
+The browser pane is tested the same way. Its rules (tab tree, address bar, Chrome's bookmark file, sync with other browsers, clipping templates) live in files that don't import UIKit, so they run from the command line; keep new logic there rather than in the views. The README lists the three commands: `Tools/test_browser.swift`, `Tools/test_chrome_companion.js` and `Tools/test_page_extractor.js`. The sync rules exist twice, in Swift and in the Chrome companion, and both must pass `Tools/browser_sync_cases.json`.
+
+Clipping templates are rendered by knap, Obsidian Web Clipper's own template engine, so that a template gives the same note here as in the extension. Don't edit `Parchment/Browser/ClipEngineBundle.swift`: it is generated from `Tools/ClipEngine/glue.mjs` and the versions in its `package.json` by `node build.mjs`. If a template behaves differently from the extension, that is a bug in the layer around the engine (the variables BelloBook supplies in `WebClipTemplate.swift`, or `glue.mjs`), not something to patch in the engine. This is the project's one third-party dependency; please don't add others without opening an issue first.
+
 When you fix a wrong verdict, add the line that was judged wrongly to both suites. A checker that flags correct work is worse than one that misses a slip, so when a line can't be judged for certain, leave it unjudged.
 
 ## Project layout
@@ -54,13 +58,15 @@ When you fix a wrong verdict, add the line that was judged wrongly to both suite
 | `Parchment/Study` | Recall practice, flashcards, spaced repetition, Anki export, audio deck |
 | `Parchment/Sync` | iCloud Drive, OneDrive, Google Drive, Dropbox, WebDAV, self-hosted server, Obsidian vault, library backup |
 | `Parchment/Personalization` | The hand-drawn Personalization Kit |
+| `Parchment/Browser` | The browser beside the page: tabs, bookmarks, clipping to Obsidian, theme studio |
+| `Tools/ChromeCompanion` | The Chrome extension that shares bookmarks and tabs with BelloBook |
 | `Tools` | Mac command-line helpers (kit generator, playground packager, type-check) and the Work Checker tests |
 | `docs` | The web version (`index.html`, `parchment-web.js`, `parchment-web.css`), privacy policy, App Store listing |
 
 ## Guidelines
 
 - **Keep it free.** BelloBook has no ads, subscriptions or paywalls, and won't add them.
-- **Keep it private.** Handwriting recognition runs on the device. Don't add analytics or send notes to servers.
+- **Keep it private.** Handwriting recognition runs on the device. Don't add analytics or send notes to servers. In the browser, pages load straight from their sites: don't route browsing through anyone else (site icons, for instance, are asked of the site itself).
 - **Keep old notebooks working.** New fields on `Notebook`, `Page` or `NotebookArchive` must be optional (or have defaults) so existing `.parchment` files still open.
 - **Match the look.** Use the colors, corner radii, shadows and spring animation in `Parchment/App/Style.swift`.
 - **Match the surrounding code.** Same naming, comment style and structure as the files around it.

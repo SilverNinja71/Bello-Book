@@ -32,6 +32,11 @@ struct SettingsView: View {
                     } label: {
                         Label("Personalize BelloBook", systemImage: "paintbrush.pointed")
                     }
+                    NavigationLink {
+                        BrowserSettingsView()
+                    } label: {
+                        Label("Browser", systemImage: "globe")
+                    }
                 }
 
                 Section {

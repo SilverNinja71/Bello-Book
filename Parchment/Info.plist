@@ -88,7 +88,17 @@
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
 	</dict>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>obsidian</string>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>A web page in BelloBook's browser can ask to take a photo or video, for example to upload one. The camera is only used when you choose that.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>A web page in BelloBook's browser can ask to record sound, for example with a video you upload. The microphone is only used when you choose that.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>BelloBook connects to a server or to Anki on your own network when you ask it to sync or send flashcards.</string>
 	<key>UIFileSharingEnabled</key>

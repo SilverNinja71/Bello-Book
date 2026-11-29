@@ -1,0 +1,56 @@
+[
+  {
+    "name": "bookmarks from both sides are kept",
+    "a": { "bookmarks": [ { "url": "https://a.example/", "title": "A", "folder": [], "added": 100, "modified": 100, "deleted": false } ], "devices": {} },
+    "b": { "bookmarks": [ { "url": "https://b.example/", "title": "B", "folder": ["Bookmarks bar"], "added": 200, "modified": 200, "deleted": false } ], "devices": {} },
+    "now": 1000,
+    "expected": [ "https://a.example/|A||live", "https://b.example/|B|Bookmarks bar|live" ]
+  },
+  {
+    "name": "the later rename wins",
+    "a": { "bookmarks": [ { "url": "https://a.example/", "title": "Old name", "folder": [], "added": 100, "modified": 100, "deleted": false } ], "devices": {} },
+    "b": { "bookmarks": [ { "url": "https://a.example/", "title": "New name", "folder": ["Reading"], "added": 100, "modified": 300, "deleted": false } ], "devices": {} },
+    "now": 1000,
+    "expected": [ "https://a.example/|New name|Reading|live" ]
+  },
+  {
+    "name": "a later removal beats an older bookmark",
+    "a": { "bookmarks": [ { "url": "https://a.example/", "title": "A", "folder": [], "added": 100, "modified": 100, "deleted": false } ], "devices": {} },
+    "b": { "bookmarks": [ { "url": "https://a.example/", "title": "", "folder": [], "added": 500, "modified": 500, "deleted": true } ], "devices": {} },
+    "now": 1000,
+    "expected": [ "https://a.example/|||removed" ]
+  },
+  {
+    "name": "bookmarking again after a removal brings it back",
+    "a": { "bookmarks": [ { "url": "https://a.example/", "title": "A again", "folder": [], "added": 900, "modified": 900, "deleted": false } ], "devices": {} },
+    "b": { "bookmarks": [ { "url": "https://a.example/", "title": "", "folder": [], "added": 500, "modified": 500, "deleted": true } ], "devices": {} },
+    "now": 1000,
+    "expected": [ "https://a.example/|A again||live" ]
+  },
+  {
+    "name": "a tie goes to the bookmark that still exists",
+    "a": { "bookmarks": [ { "url": "https://a.example/", "title": "", "folder": [], "added": 500, "modified": 500, "deleted": true } ], "devices": {} },
+    "b": { "bookmarks": [ { "url": "https://a.example/", "title": "A", "folder": [], "added": 100, "modified": 500, "deleted": false } ], "devices": {} },
+    "now": 1000,
+    "expected": [ "https://a.example/|A||live" ]
+  },
+  {
+    "name": "old removal markers are dropped, recent ones kept",
+    "a": { "bookmarks": [ { "url": "https://old.example/", "title": "", "folder": [], "added": 1000, "modified": 1000, "deleted": true },
+                          { "url": "https://recent.example/", "title": "", "folder": [], "added": 9000000, "modified": 9000000, "deleted": true } ], "devices": {} },
+    "b": { "bookmarks": [], "devices": {} },
+    "now": 10000000,
+    "expected": [ "https://recent.example/|||removed" ]
+  },
+  {
+    "name": "each device keeps its own latest tabs and idle devices go",
+    "a": { "bookmarks": [], "devices": {
+      "ipad": { "name": "iPad", "kind": "bellobook", "updated": 5000000, "tabs": [ { "url": "https://one.example/", "title": "One" } ] },
+      "gone": { "name": "Old laptop", "kind": "chrome", "updated": 1000, "tabs": [] } } },
+    "b": { "bookmarks": [], "devices": {
+      "ipad": { "name": "iPad", "kind": "bellobook", "updated": 4000000, "tabs": [] },
+      "mac": { "name": "Chrome on Mac", "kind": "chrome", "updated": 4900000, "tabs": [ { "url": "https://two.example/", "title": "Two" } ] } } },
+    "now": 5000100,
+    "expected": [ "device:ipad|iPad|1", "device:mac|Chrome on Mac|1" ]
+  }
+]

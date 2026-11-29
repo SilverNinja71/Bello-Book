@@ -1,4 +1,12 @@
 import SwiftUI
+import PencilKit
+
+/// The two things that sit side by side in the editor. Which comes first is a setting.
+private enum EditorSlot: Identifiable {
+    case page, browser
+
+    var id: Self { self }
+}
 
 /// The notebook editor: top bar, tool palette, page list and the writing canvas.
 struct NotebookView: View {
@@ -23,6 +31,9 @@ struct NotebookView: View {
     @State private var showMediaVault = false
     @State private var showTextbookPreview = false
     @AppStorage("hasCompletedTutorial") private var tutorialDone = false
+    /// The browser pane beside the page stays open (or closed) from one notebook to the next.
+    @AppStorage("browser.paneOpen") private var browserOpen = false
+    @ObservedObject private var browser = BrowserStore.shared
 
     /// A page to open to (set by search before navigating here).
     static var pendingPages: [UUID: UUID] = [:]
@@ -51,21 +62,32 @@ struct NotebookView: View {
                     topBar(notebook)
                     if notebook.isPersonalizationKit { kitBanner(notebook) }
                     Divider()
-                    HStack(spacing: 0) {
-                        if showPages {
-                            PagesSidebar(notebook: notebook, selection: $currentPageID, editor: editor) { kind in
-                                addPage(kind, to: notebook)
+                    GeometryReader { proxy in
+                        HStack(spacing: 0) {
+                            if showPages {
+                                PagesSidebar(notebook: notebook, selection: $currentPageID, editor: editor) { kind in
+                                    addPage(kind, to: notebook)
+                                }
+                                .frame(width: 160)
+                                Divider()
                             }
-                            .frame(width: 160)
-                            Divider()
-                        }
-                        PageCanvas(notebookID: notebook.id, page: page, editor: editor, settings: settings) { block in
-                            editingBlock = block
-                        }
-                        .ignoresSafeArea(.container, edges: .bottom)
-                        // Notability-style floating tool palette.
-                        .overlay(alignment: .top) {
-                            EditorToolbar(editor: editor).padding(.top, 12)
+                            // The page and the browser keep who they are when the browser changes
+                            // sides, so moving it doesn't shut the settings sheet it was moved from.
+                            ForEach(browser.state.settings.paneSide == .leading ? [EditorSlot.browser, .page] : [.page, .browser]) { slot in
+                                switch slot {
+                                case .page:
+                                    PageCanvas(notebookID: notebook.id, page: page, editor: editor, settings: settings) { block in
+                                        editingBlock = block
+                                    }
+                                    .ignoresSafeArea(.container, edges: .bottom)
+                                    // Notability-style floating tool palette.
+                                    .overlay(alignment: .top) {
+                                        EditorToolbar(editor: editor).padding(.top, 12)
+                                    }
+                                case .browser:
+                                    if browserOpen { browserPane(beside: page, totalWidth: proxy.size.width) }
+                                }
+                            }
                         }
                     }
                 }
@@ -234,6 +256,53 @@ struct NotebookView: View {
         }
     }
 
+    // MARK: - Browser pane
+
+    /// The browser beside the page, with the bar that resizes it on the side facing the page.
+    @ViewBuilder
+    private func browserPane(beside page: Page, totalWidth: CGFloat) -> some View {
+        let settings = browser.state.settings
+        let isTrailing = settings.paneSide == .trailing
+        if isTrailing {
+            BrowserPaneDivider(totalWidth: totalWidth, paneIsTrailing: true, fraction: $browser.state.settings.paneFraction)
+        }
+        BrowserPane(notebookID: notebookID, pageID: page.id, addToPage: { addClip($0, to: page) }, onClose: {
+            withAnimation(.snappy) { browserOpen = false }
+        })
+        .frame(width: max(280, totalWidth * settings.clampedPaneFraction))
+        if !isTrailing {
+            BrowserPaneDivider(totalWidth: totalWidth, paneIsTrailing: false, fraction: $browser.state.settings.paneFraction)
+        }
+    }
+
+    /// Types a quote clipped from the web onto the page, below everything already on it.
+    private func addClip(_ text: String, to page: Page) -> Bool {
+        editor.canvas?.saveNow() // so the newest strokes count when looking for the bottom of the page
+        guard let current = store.notebook(notebookID)?.pages.first(where: { $0.id == page.id }) else { return false }
+
+        let margin = 60.0
+        let isDocument = current.kind == .document
+        let width = isDocument ? current.width - margin * 2 : 560.0
+        let textBottom = current.textBlocks.map { $0.y + $0.height }.max() ?? 0
+        let inkBottom = store.loadDrawing(notebook: notebookID, page: current.id)
+            .flatMap { try? PKDrawing(data: $0) }
+            .map { $0.bounds.isNull || $0.bounds.isEmpty ? 0 : Double($0.bounds.maxY) } ?? 0
+        let fontSize = 18.0
+        let height = Double(ceil((text as NSString).boundingRect(
+            with: CGSize(width: width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: [.font: UIFont.systemFont(ofSize: fontSize)], context: nil).height)) + 6
+        let block = TextBlock(text: text, x: margin, y: max(textBottom, inkBottom, 40) + 28, width: width, height: height,
+                              fontSize: fontSize, flows: isDocument ? true : nil)
+
+        store.updatePage(current.id, in: notebookID) { page in
+            page.textBlocks.append(block)
+            // Document pages grow downward; make room for the quote and a little more.
+            if isDocument { page.height = max(page.height, block.y + block.height + 300) }
+        }
+        return true
+    }
+
     // MARK: - Top bar
 
     private func topBar(_ notebook: Notebook) -> some View {
@@ -275,6 +344,16 @@ struct NotebookView: View {
             }
             .buttonStyle(.bordered)
             .accessibilityHint("Study this notebook with active recall")
+
+            Button {
+                withAnimation(.snappy) { browserOpen.toggle() }
+            } label: {
+                Image(systemName: "globe")
+                    .font(.system(size: 18))
+                    .frame(width: 44, height: 40)
+                    .background(browserOpen ? Style.selection.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 8))
+            }
+            .accessibilityLabel(browserOpen ? "Close Browser" : "Open Browser")
 
             Button { showTextbookPreview = true } label: {
                 Image(systemName: "book.pages").font(.system(size: 18)).frame(width: 44, height: 40)

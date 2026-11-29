@@ -1,0 +1,8 @@
+// Lets the command-line tests use JavaScriptCore on Linux, where it comes from WebKitGTK
+// (Ubuntu: sudo apt install libjavascriptcoregtk-4.1-dev). On a Mac the tests import Apple's
+// JavaScriptCore and never look here. See the test commands in the README.
+module CJavaScriptCore [system] {
+    header "shim.h"
+    link "javascriptcoregtk-4.1"
+    export *
+}
