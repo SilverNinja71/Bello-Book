@@ -29,7 +29,7 @@ struct TutorialStep {
         TutorialStep(target: .pen, title: "Scratch-out to erase",
                      message: "Pick the Pen, then scribble back and forth over the words on this page. They disappear, no eraser needed."),
         TutorialStep(target: .convert, title: "Turn handwriting into text",
-                     message: "Tap Convert, circle \"Meeting at 3 PM\" with your Pencil, then tap Convert in the sheet."),
+                     message: "Tap Convert, circle \"Meeting at 3 PM\"\(Platform.isMac ? "" : " with your Pencil"), then tap Convert in the sheet."),
         TutorialStep(target: .more, title: "Five kinds of paper",
                      message: "Open this menu and choose Paper Style… to switch this page between Lined, Grid, Dotted, Dotted-Lined and Blank."),
         TutorialStep(target: .cover, title: "Make it yours",

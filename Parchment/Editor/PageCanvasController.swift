@@ -99,6 +99,18 @@ final class PageCanvasController: NSObject, PKCanvasViewDelegate, UIPencilIntera
             self?.applyWorkCheckCorrection(result, correction: correction)
         }
         editor.canvas = self
+        NotificationCenter.default.addObserver(self, selector: #selector(handleZoomCommand(_:)), name: .belloBookZoom, object: nil)
+    }
+
+    /// The menu's Zoom In, Zoom Out and Fit Width, for when there is no pinch to zoom with.
+    @objc private func handleZoomCommand(_ note: Notification) {
+        guard container.window != nil else { return }
+        guard let factor = note.object as? Double else {
+            canvasView.setZoomScale(fitZoom, animated: true)
+            return
+        }
+        let wanted = canvasView.zoomScale * CGFloat(factor)
+        canvasView.setZoomScale(min(canvasView.maximumZoomScale, max(canvasView.minimumZoomScale, wanted)), animated: true)
     }
 
     // MARK: - Pages
@@ -161,7 +173,9 @@ final class PageCanvasController: NSObject, PKCanvasViewDelegate, UIPencilIntera
         lassoGesture.isEnabled = converting
         textTapGesture.isEnabled = typing
         lassoGesture.allowedTouchTypes = fingerDraws ? Platform.pencilTouches + Platform.handTouches : Platform.pencilTouches
-        canvasView.isScrollEnabled = !(converting && fingerDraws)
+        // A finger that circles ink must not scroll the page instead. A mouse never scrolls by
+        // dragging (that is the wheel's job, or two fingers on a trackpad), so a Mac keeps scrolling.
+        canvasView.isScrollEnabled = Platform.isMac || !(converting && fingerDraws)
     }
 
     func undo() {

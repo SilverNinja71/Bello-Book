@@ -32,6 +32,8 @@ struct NotebookView: View {
     @State private var showTextbookPreview = false
     /// Another device has saved a newer copy of this notebook while it has been open here.
     @State private var changedElsewhere = false
+    /// Names this editor to the sync engine, which never replaces a notebook an editor is showing.
+    @State private var editorID = UUID()
     @AppStorage("hasCompletedTutorial") private var tutorialDone = false
     /// The browser pane beside the page stays open (or closed) from one notebook to the next.
     @AppStorage("browser.paneOpen") private var browserOpen = false
@@ -100,22 +102,28 @@ struct NotebookView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
-            SyncEngine.shared.notebookInUse = notebookID
+            SyncEngine.shared.beginUsing(notebookID, editor: editorID)
             if let page = Self.pendingPages.removeValue(forKey: notebookID) { currentPageID = page }
             if currentPageID == nil { currentPageID = notebook?.pages.first?.id }
         }
         .onDisappear {
             editor.canvas?.saveNow()
-            // Going straight to another notebook, its onAppear may already have claimed this.
-            if SyncEngine.shared.notebookInUse == notebookID { SyncEngine.shared.notebookInUse = nil }
-            SyncEngine.shared.syncIfAutomatic()
+            let loadNewer = changedElsewhere
+            SyncEngine.shared.endUsing(editor: editorID)
+            if loadNewer {
+                // The banner promised the newer version on closing, automatic sync or not.
+                Task { await SyncEngine.shared.syncNow() }
+            } else {
+                SyncEngine.shared.syncIfAutomatic()
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             // Never lose the last strokes if the iPad sleeps or the app is closed.
             if phase != .active { editor.canvas?.saveNow() }
         }
-        .onReceive(SyncEngine.shared.$openNotebookChangedElsewhere) { changed in
-            if changedElsewhere != changed { withAnimation { changedElsewhere = changed } }
+        .onReceive(SyncEngine.shared.$notebooksChangedElsewhere) { changed in
+            let mine = changed.contains(notebookID)
+            if changedElsewhere != mine { withAnimation { changedElsewhere = mine } }
         }
         .sheet(item: $editor.conversion) { request in
             ConvertSheet(request: request, onConvert: { editor.applyConversion($0) },

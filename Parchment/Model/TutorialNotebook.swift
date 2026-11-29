@@ -28,7 +28,7 @@ extension NotebookStore {
                      + "Dotted-Lined adds a dashed midline for neat handwriting. Open ••• › Paper Style… to try them all."),
             page(.ruled, title: "4 · Make It Yours",
                  body: "Tap the palette button at the top to customize this cover: colors, finishes, "
-                     + "the Cover Library or your own photo. Long-press any notebook in the library to change its cover whenever you like."),
+                     + "the Cover Library or your own photo. \(Platform.isMac ? "Right-click" : "Long-press") any notebook in the library to change its cover whenever you like."),
         ]
 
         var notebook = Notebook(title: "Welcome to BelloBook", pages: pages)

@@ -37,13 +37,16 @@ final class FolderProvider: CloudProvider {
 
     var isSignedIn: Bool { UserDefaults.standard.data(forKey: bookmarkKey) != nil }
 
-    /// Remembers a folder chosen in the system picker.
-    func connect(to url: URL) throws -> RemoteFolder {
+    /// Remembers a folder chosen in the system picker. `changed` says whether it is a different
+    /// folder from the one remembered before, in which case what was known about the old
+    /// folder's files must be forgotten (`SyncEngine.forgetFiles`).
+    func connect(to url: URL) throws -> (folder: RemoteFolder, changed: Bool) {
+        let previous = try? rootURL().standardizedFileURL.path
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         let bookmark = try url.bookmarkData(options: Self.bookmarkCreation, includingResourceValuesForKeys: nil, relativeTo: nil)
         UserDefaults.standard.set(bookmark, forKey: bookmarkKey)
-        return rootFolder()
+        return (rootFolder(), previous != nil && previous != url.standardizedFileURL.path)
     }
 
     func signOut() {
@@ -99,7 +102,18 @@ final class FolderProvider: CloudProvider {
             var coordinationError: NSError?
             var writeError: Error?
             NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { target in
-                do { try data.write(to: target, options: .atomic) } catch { writeError = error }
+                do {
+                    // Another device may have replaced the file since the folder was listed
+                    // (iCloud brings files in at its own pace). Writing now would wipe that out.
+                    var fresh = target
+                    fresh.removeAllCachedResourceValues()
+                    if let listed = existing?.modified,
+                       let current = try? fresh.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                       abs(current.timeIntervalSince(listed)) > 1 {
+                        throw RemoteFileChanged()
+                    }
+                    try data.write(to: target, options: .atomic)
+                } catch { writeError = error }
             }
             if let error = coordinationError ?? writeError { throw error }
             return try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate

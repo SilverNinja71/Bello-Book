@@ -95,7 +95,8 @@ struct BrowserSettingsView: View {
             }
             Toggle("Toolbar at the Bottom", isOn: $store.state.settings.toolbarAtBottom)
             Toggle("Show Site Icons", isOn: $store.state.settings.showFavicons)
-            Toggle("Ask for Desktop Sites", isOn: $store.state.settings.requestDesktopSites)
+            // A Mac is a desktop: pages are always asked for as Safari on a Mac would ask.
+            if !Platform.isMac { Toggle("Ask for Desktop Sites", isOn: $store.state.settings.requestDesktopSites) }
         } header: {
             Text("Layout")
         } footer: {
@@ -242,6 +243,10 @@ struct BrowserSettingsView: View {
                 .swipeActions {
                     Button("Delete", role: .destructive) { store.state.templates.removeAll { $0.id == template.id } }
                     Button("Export") { export(template) }
+                }
+                .contextMenu {
+                    Button("Export") { export(template) }
+                    Button("Delete", role: .destructive) { store.state.templates.removeAll { $0.id == template.id } }
                 }
             }
             Button {

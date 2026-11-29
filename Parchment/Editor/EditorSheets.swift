@@ -206,8 +206,11 @@ private struct MacExportView: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer()
+                            // Each button has a style of its own: left plain, a button in a
+                            // list row answers a click anywhere on the row.
                             ShareLink(item: file) { Text("Share…") }
-                            Button("Save As…") {
+                                .buttonStyle(.bordered)
+                            Button("Save to Folder…") {
                                 saving = file
                                 choosingPlace = true
                             }
@@ -215,7 +218,7 @@ private struct MacExportView: View {
                         }
                     }
                 } footer: {
-                    Text(problem ?? "Save As… puts the file in a folder you choose. Share… sends it with AirDrop, Mail, Messages and the like.")
+                    Text(problem ?? "Save to Folder… puts the file in a folder you choose. Share… sends it with AirDrop, Mail, Messages and the like.")
                         .foregroundStyle(problem == nil ? Color.secondary : Color.red)
                 }
             }

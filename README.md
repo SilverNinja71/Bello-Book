@@ -297,24 +297,29 @@ The two sync with each other by syncing with the same place.
 Any other sync place works the same way (WebDAV, your own server, OneDrive, Google Drive, Dropbox): connect both devices to the same folder.
 
 When changes travel:
-- when you close a notebook, and when you leave the app (on a Mac, also when you switch to another app);
-- a minute after you stop writing, even with the notebook still open;
+- when you close a notebook, and when you leave the app (on a Mac, when you switch to another app);
+- on a Mac, half a minute after you stop writing, even with the notebook still open;
 - every five minutes while the app is open, to pick up what the other device did;
 - whenever you choose **File → Sync Now** (⌘S).
 
 Good to know:
-- iCloud Drive takes a little while to carry a file from one device to the other; BelloBook can only see it once it has arrived.
+- iCloud Drive takes a little while to carry a file from one device to the other; BelloBook can only see it once it has arrived. Give it a moment before you carry on with the same notebook on the other device.
 - A notebook that is open on screen is never replaced under your hands. If the other device changed it, a banner says so; close the notebook to load the newer version.
-- If the same notebook is changed on both devices before they sync, both versions are kept, one of them marked "(conflict)".
+- If the same notebook is changed on both devices before they sync, both versions are kept, one of them marked "(conflict)". Nothing is merged page by page.
 - Deleting a notebook on one device doesn't delete it on the other, or in the sync folder.
+- Quitting the Mac app straight after writing leaves the last half minute's work to be sent the next time it opens.
+- If you pick a different folder later, BelloBook starts over with it as with a first sync: it compares what is there with what you have and keeps both.
 
 **What's different on a Mac**
 
 - There is no Apple Pencil, so the mouse or trackpad is the pen: press and drag to write. Scroll with two fingers or the scroll wheel. Lines come out at an even width, since a mouse doesn't feel pressure.
-- Exporting shows **Save As…** and **Share…** in place of the iPad's share sheet.
-- There is one window. The menu bar has **Sync Now** (⌘S) and **Settings…** (⌘,), and ⌘K opens the command palette.
+- Because the pointer is the pen, clicking typed text writes on it. To edit typed text, choose the **Text** tool and click it.
+- Zoom with a pinch on a trackpad, or with **Page → Zoom In / Zoom Out / Fit Width** (⌘=, ⌘−, ⌘0).
+- What a swipe on a row does on iPad (delete, remove), a right-click does on a Mac.
+- Exporting shows **Save to Folder…** and **Share…** in place of the iPad's share sheet.
+- It is meant to be used in one window. The menu bar has **Sync Now** (⌘S) and **Settings…** (⌘,), and ⌘K opens the command palette.
 - Double-click a `.parchment` file or a Personalization Kit in Finder to open it.
-- The browser pane hands clips to Obsidian for Mac.
+- The browser pane asks for pages as a Mac does (the desktop versions), and hands clips to Obsidian for Mac.
 
 ## How it's built
 

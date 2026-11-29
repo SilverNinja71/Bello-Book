@@ -27,6 +27,9 @@ struct BelloBookCommands: Commands {
             Button("Sync Now") { Self.syncNow() }
                 .keyboardShortcut("s", modifiers: .command)
         }
+        // BelloBook has no fonts to choose. Left in, the Mac's Format menu would also keep ⌘T
+        // (Show Fonts) from opening a new tab in the browser pane.
+        CommandGroup(replacing: .textFormatting) {}
         #else
         CommandGroup(after: .newItem) {
             Button("Sync Now") { Self.syncNow() }
@@ -36,6 +39,15 @@ struct BelloBookCommands: Commands {
         CommandGroup(replacing: .appSettings) {
             Button("Settings…") { NotificationCenter.default.post(name: .belloBookShowSettings, object: nil) }
                 .keyboardShortcut(",", modifiers: .command)
+        }
+        // A mouse has no pinch, so zooming the page also has commands.
+        CommandMenu("Page") {
+            Button("Zoom In") { NotificationCenter.default.post(name: .belloBookZoom, object: 1.25) }
+                .keyboardShortcut("=", modifiers: .command)
+            Button("Zoom Out") { NotificationCenter.default.post(name: .belloBookZoom, object: 0.8) }
+                .keyboardShortcut("-", modifiers: .command)
+            Button("Fit Width") { NotificationCenter.default.post(name: .belloBookZoom, object: nil) }
+                .keyboardShortcut("0", modifiers: .command)
         }
     }
 

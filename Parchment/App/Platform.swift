@@ -43,4 +43,7 @@ enum Platform {
 extension Notification.Name {
     /// Posted by the menu bar's Settings… command.
     static let belloBookShowSettings = Notification.Name("BelloBook.showSettings")
+    /// Posted by the Page menu's zoom commands. Its object is how much to zoom by (1.25 is a
+    /// step in), or nothing to go back to fitting the page's width.
+    static let belloBookZoom = Notification.Name("BelloBook.zoom")
 }

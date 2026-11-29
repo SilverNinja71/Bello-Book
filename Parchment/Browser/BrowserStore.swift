@@ -52,7 +52,7 @@ final class BrowserStore: ObservableObject {
     // MARK: - Sync with other browsers
 
     /// This iPad's name in the shared file, so its tabs can be told apart from Chrome's.
-    var deviceName: String { "BelloBook on \(UIDevice.current.name)" }
+    var deviceName: String { Platform.isMac ? "BelloBook on Mac" : "BelloBook on \(UIDevice.current.name)" }
 
     var deviceID: String {
         let key = "browser.deviceID"

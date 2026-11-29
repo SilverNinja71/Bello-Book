@@ -101,7 +101,8 @@ struct SyncSettingsView: View {
             case .success(let url):
                 guard let provider = sync.provider(for: service) as? FolderProvider else { return }
                 do {
-                    let folder = try provider.connect(to: url)
+                    let (folder, changed) = try provider.connect(to: url)
+                    if changed { sync.forgetFiles(of: service) }
                     Task { await sync.connect(service, folder: folder) }
                 } catch {
                     errorMessage = error.localizedDescription

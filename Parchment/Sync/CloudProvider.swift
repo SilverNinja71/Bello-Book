@@ -94,6 +94,12 @@ struct RemoteItem: Hashable, Identifiable {
     var size: Int?
 }
 
+/// Thrown by an upload that finds the file has been changed since the folder was listed:
+/// another device got there first, and writing now would wipe out what it saved.
+struct RemoteFileChanged: LocalizedError {
+    var errorDescription: String? { "A file changed in the folder during the sync. The next sync sorts it out." }
+}
+
 /// What every sync destination implements.
 @MainActor
 protocol CloudProvider: AnyObject {

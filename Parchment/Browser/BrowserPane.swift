@@ -290,7 +290,7 @@ struct BrowserPane: View {
                             }
                         }
                     } label: {
-                        Label("Tabs on \(device.name)", systemImage: device.name.lowercased().contains("chrome") ? "desktopcomputer" : "ipad")
+                        Label("Tabs on \(device.name)", systemImage: device.name.lowercased().contains("chrome") || device.name.hasSuffix(" Mac") ? "desktopcomputer" : "ipad")
                     }
                     .disabled(device.tabs.isEmpty)
                 }
@@ -563,6 +563,9 @@ struct BrowserBookmarksSheet: View {
                                 .swipeActions {
                                     Button("Remove", role: .destructive) { store.state.removeBookmark(url: address) }
                                 }
+                                .contextMenu {
+                                    Button("Remove Bookmark", role: .destructive) { store.state.removeBookmark(url: address) }
+                                }
                             } else {
                                 Label(node.title, systemImage: "folder")
                             }
@@ -601,6 +604,9 @@ struct BrowserHighlightsSheet: View {
                         .padding(.vertical, 2)
                         .swipeActions {
                             Button("Remove", role: .destructive) { controller.removeHighlight(highlight, from: address) }
+                        }
+                        .contextMenu {
+                            Button("Remove Highlight", role: .destructive) { controller.removeHighlight(highlight, from: address) }
                         }
                 }
             }
