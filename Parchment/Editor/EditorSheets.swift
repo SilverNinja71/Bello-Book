@@ -161,8 +161,23 @@ struct TextBlockEditor: View {
     }
 }
 
-/// UIKit's share sheet (AirDrop, Save to Files, Mail…).
-struct ActivityView: UIViewControllerRepresentable {
+/// Hands a file BelloBook has made (a PDF, a notebook, a Markdown note) to somewhere else:
+/// the share sheet on iPad (AirDrop, Save to Files, Mail…), and on a Mac a choice of
+/// Save As… or the Share menu, which is how a Mac does the same thing.
+struct ActivityView: View {
+    let items: [Any]
+
+    var body: some View {
+        #if targetEnvironment(macCatalyst)
+        MacExportView(files: items.compactMap { $0 as? URL })
+        #else
+        ShareSheet(items: items)
+        #endif
+    }
+}
+
+/// UIKit's share sheet.
+private struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
@@ -171,6 +186,57 @@ struct ActivityView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
+
+#if targetEnvironment(macCatalyst)
+/// The Mac's way of exporting: put the file where you choose, or pass it to the Share menu.
+private struct MacExportView: View {
+    let files: [URL]
+    @Environment(\.dismiss) private var dismiss
+    @State private var saving: URL?
+    @State private var choosingPlace = false
+    @State private var problem: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(files, id: \.self) { file in
+                        HStack(spacing: 12) {
+                            Label(file.lastPathComponent, systemImage: "doc")
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Spacer()
+                            // Each button has a style of its own: left plain, a button in a
+                            // list row answers a click anywhere on the row.
+                            ShareLink(item: file) { Text("Share…") }
+                                .buttonStyle(.bordered)
+                            Button("Save to Folder…") {
+                                saving = file
+                                choosingPlace = true
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                } footer: {
+                    Text(problem ?? "Save to Folder… puts the file in a folder you choose. Share… sends it with AirDrop, Mail, Messages and the like.")
+                        .foregroundStyle(problem == nil ? Color.secondary : Color.red)
+                }
+            }
+            .navigationTitle("Export")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .fileMover(isPresented: $choosingPlace, file: saving) { result in
+                switch result {
+                case .success: dismiss()
+                case .failure(let error): problem = "Couldn't save the file: \(error.localizedDescription)"
+                }
+            }
+        }
+    }
+}
+#endif
 
 struct ShareItem: Identifiable {
     let id = UUID()

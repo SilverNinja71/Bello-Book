@@ -123,7 +123,7 @@ struct FlashcardsHomeView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Enter the address of the computer running Anki with the AnkiConnect add-on, on the same network as this iPad.")
+            Text("Enter the address of the computer running Anki with the AnkiConnect add-on, on the same network as this \(Platform.device).")
         }
         .toolbar {
             Button {

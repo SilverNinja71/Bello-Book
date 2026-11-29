@@ -269,7 +269,7 @@ struct ClipSheet: View {
                 if await UIApplication.shared.open(link) {
                     dismiss()
                 } else {
-                    problem = "Obsidian isn't installed on this iPad. Choose Vault Folder or Share instead."
+                    problem = "Obsidian isn't installed on this \(Platform.device). Choose Vault Folder or Share instead."
                 }
             }
         case .vaultFolder:

@@ -61,7 +61,7 @@ struct SketchCanvas: UIViewRepresentable {
     func updateUIView(_ container: Container, context: Context) {
         context.coordinator.drawing = $drawing
         if container.canvas.drawing != drawing { container.canvas.drawing = drawing }
-        container.canvas.drawingPolicy = settings.fingerDraws ? .anyInput : .pencilOnly
+        container.canvas.drawingPolicy = settings.handDraws ? .anyInput : .pencilOnly
         switch ink {
         case .pen(let index):
             container.canvas.tool = PKInkingTool(.pen, color: EditorModel.penColors[index], width: 3)

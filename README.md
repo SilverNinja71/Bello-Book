@@ -1,6 +1,6 @@
 # BelloBook
 
-BelloBook is a free, privacy-first handwriting and note-taking app for iPad. It has document and freeform canvases, on-device handwriting-to-text conversion, a checker that follows your work line by line, scratch-out gestures, spaced-repetition active recall, PDF annotation, and a fully customizable hand-drawn personalization kit. It's completely free, with no ads or subscriptions.
+BelloBook is a free, privacy-first handwriting and note-taking app for iPad, with a Mac app that syncs with it. It has document and freeform canvases, on-device handwriting-to-text conversion, a checker that follows your work line by line, scratch-out gestures, spaced-repetition active recall, PDF annotation, and a fully customizable hand-drawn personalization kit. It's completely free, with no ads or subscriptions.
 
 > BelloBook used to be called Parchment. The repository, the Xcode project, the `Parchment/` source folder and the `.parchment` file type keep the old name, so existing notebooks, links and sync folders carry on working.
 
@@ -45,6 +45,7 @@ BelloBook is a community project, and contributions of every size are welcome. S
 - **Import PDFs** and write on them. Export any notebook as a PDF or as a `.parchment` file you can AirDrop.
 - **Sync** to iCloud Drive, OneDrive, Google Drive, Dropbox, WebDAV/Nextcloud, your own self-hosted server, an Obsidian vault, or any storage app in the Files app (Box, pCloud, Proton Drive…). You sign in, then save notes in any folder you choose. You can **sync to several places at once**, and each one keeps a full copy. Flashcards, study progress, subjects and your drawn theme are backed up along with the notebooks.
 - **A browser beside the page**: tap the globe in a notebook and a web browser opens next to what you're writing. It searches with Google, clips pages into Obsidian, shares bookmarks and tabs with Chrome, and you can restyle it down to drawing your own icons. See [Browse beside your notes](#5-browse-beside-your-notes).
+- **On a Mac**: the same app runs on a Mac and keeps in step with your iPad through the sync folder you choose. See [BelloBook on a Mac](#6-bellobook-on-a-mac).
 - **In a browser**: a web version of the Work Checker, Textbook view and flashcards lives in [`docs/`](docs/). See [Try it in a browser](#4-try-it-in-a-browser).
 - **Personalization Kit**: a sheet you draw on to replace the app's name, logo, toolbar icons, notebook covers and title lettering with your own drawings.
 
@@ -274,11 +275,57 @@ Cookies, cached pages and history stay on the iPad and are cleared with **Browse
 
 ---
 
+## 6. BelloBook on a Mac
+
+The Mac app is the iPad app built for the Mac (Mac Catalyst), so it has the same notebooks, tools, study features and browser pane. It needs macOS 14 (Sonoma) or later and runs on Apple silicon and Intel Macs. It is new: if something doesn't behave, please open an issue.
+
+**Build and run it**
+
+1. Open `Parchment.xcodeproj` in Xcode 16 or newer.
+2. Under **Signing & Capabilities**, choose your **Team** (the same step as for the iPad; a free Apple Account works). The Mac app needs it to keep sign-ins and server passwords in the keychain.
+3. At the top of the Xcode window, choose **My Mac (Mac Catalyst)** as the place to run, and press **Run** (⌘R).
+4. To keep the app, choose **Product → Archive**, then **Distribute App → Custom → Copy App**, and drag **BelloBook** into Applications.
+
+**Sync it with your iPad**
+
+The two sync with each other by syncing with the same place.
+
+1. On the iPad: **Settings → Sync → iCloud Drive**, choose or make a folder (say, *BelloBook*), and tap **Save Notes in "BelloBook"**.
+2. On the Mac: **BelloBook → Settings… (⌘,) → Sync → iCloud Drive**, and choose the same folder.
+3. Each one downloads what the other has. Notebooks, flashcards, study progress, subjects, your drawn theme, and the browser's bookmarks and open tabs all travel.
+
+Any other sync place works the same way (WebDAV, your own server, OneDrive, Google Drive, Dropbox): connect both devices to the same folder.
+
+When changes travel:
+- when you close a notebook, and when you leave the app (on a Mac, when you switch to another app);
+- on a Mac, half a minute after you stop writing, even with the notebook still open;
+- every five minutes while the app is open, to pick up what the other device did;
+- whenever you choose **File → Sync Now** (⌘S).
+
+Good to know:
+- iCloud Drive takes a little while to carry a file from one device to the other; BelloBook can only see it once it has arrived. Give it a moment before you carry on with the same notebook on the other device.
+- A notebook that is open on screen is never replaced under your hands. If the other device changed it, a banner says so; close the notebook to load the newer version.
+- If the same notebook is changed on both devices before they sync, both versions are kept, one of them marked "(conflict)". Nothing is merged page by page.
+- Deleting a notebook on one device doesn't delete it on the other, or in the sync folder.
+- Quitting the Mac app straight after writing leaves the last half minute's work to be sent the next time it opens.
+- If you pick a different folder later, BelloBook starts over with it as with a first sync: it compares what is there with what you have and keeps both.
+
+**What's different on a Mac**
+
+- There is no Apple Pencil, so the mouse or trackpad is the pen: press and drag to write. Scroll with two fingers or the scroll wheel. Lines come out at an even width, since a mouse doesn't feel pressure.
+- Because the pointer is the pen, clicking typed text writes on it. To edit typed text, choose the **Text** tool and click it.
+- Zoom with a pinch on a trackpad, or with **Page → Zoom In / Zoom Out / Fit Width** (⌘=, ⌘−, ⌘0).
+- What a swipe on a row does on iPad (delete, remove), a right-click does on a Mac.
+- Exporting shows **Save to Folder…** and **Share…** in place of the iPad's share sheet.
+- It is meant to be used in one window. The menu bar has **Sync Now** (⌘S) and **Settings…** (⌘,), and ⌘K opens the command palette.
+- Double-click a `.parchment` file or a Personalization Kit in Finder to open it.
+- The browser pane asks for pages as a Mac does (the desktop versions), and hands clips to Obsidian for Mac.
+
 ## How it's built
 
-SwiftUI, PencilKit and WebKit, iPadOS 17+. There is one piece of third-party code: [knap](https://www.npmjs.com/package/knap), the template engine of Obsidian Web Clipper (MIT licence, with Day.js), which the browser uses to read clipping templates. It is bundled as text in `Parchment/Browser/ClipEngineBundle.swift` and runs in JavaScriptCore, with no access to the network, the page or your files. Nothing else comes from outside, and nothing is fetched when you build.
+SwiftUI, PencilKit and WebKit, iPadOS 17+ and macOS 14+ (Mac Catalyst). There is one piece of third-party code: [knap](https://www.npmjs.com/package/knap), the template engine of Obsidian Web Clipper (MIT licence, with Day.js), which the browser uses to read clipping templates. It is bundled as text in `Parchment/Browser/ClipEngineBundle.swift` and runs in JavaScriptCore, with no access to the network, the page or your files. Nothing else comes from outside, and nothing is fetched when you build.
 
-The project uses Xcode's synced folders, so any new `.swift` file you add under `Parchment/` is compiled automatically.
+The project uses Xcode's synced folders, so any new `.swift` file you add under `Parchment/` is compiled automatically. One target builds both apps; the few places where the Mac differs ask `Platform.isMac` (`Parchment/App/Platform.swift`), and the Mac's permissions are in `Mac/BelloBook.entitlements`.
 
 ```
 Parchment/

@@ -55,6 +55,9 @@ struct MediaVaultSheet: View {
                     List {
                         ForEach(attachments) { item in
                             attachmentRow(item)
+                                .contextMenu {
+                                    Button("Delete", role: .destructive) { delete(item) }
+                                }
                         }
                         .onDelete(perform: deleteItems)
                     }
@@ -185,12 +188,14 @@ struct MediaVaultSheet: View {
 
     private func deleteItems(at offsets: IndexSet) {
         let toDelete = offsets.map { attachments[$0] }
-        for item in toDelete {
-            AudioDeck.shared.remove(id: item.id)
-            MediaVault.shared.remove(item, from: notebookID)
-            store.updatePage(pageID, in: notebookID) { page in
-                page.attachments?.removeAll { $0.id == item.id }
-            }
+        for item in toDelete { delete(item) }
+    }
+
+    private func delete(_ item: MediaAttachment) {
+        AudioDeck.shared.remove(id: item.id)
+        MediaVault.shared.remove(item, from: notebookID)
+        store.updatePage(pageID, in: notebookID) { page in
+            page.attachments?.removeAll { $0.id == item.id }
         }
     }
 }

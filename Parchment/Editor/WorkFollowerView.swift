@@ -74,7 +74,7 @@ final class WorkAnnotationLayerView: UIView {
         }
 
         for result in results where badgeButtons[result.id] == nil {
-            let button = UIButton(type: .system)
+            let button = BadgeButton(type: .system)
             button.layer.cornerRadius = 11
             button.layer.masksToBounds = false
             button.layer.shadowColor = UIColor.black.cgColor
@@ -83,8 +83,8 @@ final class WorkAnnotationLayerView: UIView {
             button.layer.shadowOffset = CGSize(width: 0, height: 2)
 
             let tap = UITapGestureRecognizer(target: self, action: #selector(handleBadgeTap(_:)))
-            // Fingers tap badges; Apple Pencil writes right through them.
-            tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+            // A finger (or a click) taps badges; Apple Pencil writes right through them.
+            tap.allowedTouchTypes = Platform.handTouches
             button.addGestureRecognizer(tap)
 
             addSubview(button)
@@ -614,5 +614,18 @@ struct RecallWorkSummaryCard: View {
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
             .background(color.opacity(0.12), in: Capsule())
+    }
+}
+
+/// A Work Checker badge. A press that lands on one belongs to the badge. Without this, when a
+/// hand (or a mouse) is also the pen, the canvas underneath would start a stroke instead.
+private final class BadgeButton: UIButton {
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        var ancestor = superview
+        while let view = ancestor {
+            if let canvas = view as? PKCanvasView, gestureRecognizer === canvas.drawingGestureRecognizer { return false }
+            ancestor = view.superview
+        }
+        return super.gestureRecognizerShouldBegin(gestureRecognizer)
     }
 }

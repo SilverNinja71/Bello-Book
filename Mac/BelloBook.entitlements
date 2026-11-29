@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- What the Mac app is allowed to do. The iPad app doesn't use this file. -->
+
+	<!-- Runs in the Mac's App Sandbox, as the Mac App Store requires. -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- Sync with cloud services and servers, and load pages in the browser pane. -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- Read and write the files and folders you pick yourself: a sync folder, a PDF, a notebook. -->
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<!-- Come back to the sync folder you picked the next time the app opens. -->
+	<key>com.apple.security.files.bookmarks.app-scope</key>
+	<true/>
+	<!-- Only for a web page in the browser pane that asks to take a photo or record sound. -->
+	<key>com.apple.security.device.camera</key>
+	<true/>
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+	<key>com.apple.security.device.microphone</key>
+	<true/>
+</dict>
+</plist>

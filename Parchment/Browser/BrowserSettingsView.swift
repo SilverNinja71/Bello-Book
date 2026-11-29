@@ -95,7 +95,8 @@ struct BrowserSettingsView: View {
             }
             Toggle("Toolbar at the Bottom", isOn: $store.state.settings.toolbarAtBottom)
             Toggle("Show Site Icons", isOn: $store.state.settings.showFavicons)
-            Toggle("Ask for Desktop Sites", isOn: $store.state.settings.requestDesktopSites)
+            // A Mac is a desktop: pages are always asked for as Safari on a Mac would ask.
+            if !Platform.isMac { Toggle("Ask for Desktop Sites", isOn: $store.state.settings.requestDesktopSites) }
         } header: {
             Text("Layout")
         } footer: {
@@ -131,7 +132,7 @@ struct BrowserSettingsView: View {
         } header: {
             Text("Look")
         } footer: {
-            Text("Pick a set of colors or mix your own, then draw the browser's icons, toolbar backdrop and start page yourself with Apple Pencil.")
+            Text("Pick a set of colors or mix your own, then draw the browser's icons, toolbar backdrop and start page yourself\(Platform.isMac ? "" : " with Apple Pencil").")
         }
     }
 
@@ -222,7 +223,9 @@ struct BrowserSettingsView: View {
         } header: {
             Text("Obsidian")
         } footer: {
-            Text("Clips are handed to the Obsidian app the way Obsidian Web Clipper hands them over. If Obsidian says it can't read the clipboard, open iPad Settings → Apps → Obsidian and set Paste from Other Apps to Allow, or turn the clipboard off here for short notes. Link Clips adds a notebook property pointing at the notebook's own note in your vault.")
+            Text(Platform.isMac
+                 ? "Clips are handed to the Obsidian app the way Obsidian Web Clipper hands them over. If Obsidian can't read the clipboard, allow it to paste when macOS asks, or turn the clipboard off here for short notes. Link Clips adds a notebook property pointing at the notebook's own note in your vault."
+                 : "Clips are handed to the Obsidian app the way Obsidian Web Clipper hands them over. If Obsidian says it can't read the clipboard, open iPad Settings → Apps → Obsidian and set Paste from Other Apps to Allow, or turn the clipboard off here for short notes. Link Clips adds a notebook property pointing at the notebook's own note in your vault.")
         }
     }
 
@@ -240,6 +243,10 @@ struct BrowserSettingsView: View {
                 .swipeActions {
                     Button("Delete", role: .destructive) { store.state.templates.removeAll { $0.id == template.id } }
                     Button("Export") { export(template) }
+                }
+                .contextMenu {
+                    Button("Export") { export(template) }
+                    Button("Delete", role: .destructive) { store.state.templates.removeAll { $0.id == template.id } }
                 }
             }
             Button {

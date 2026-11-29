@@ -18,8 +18,11 @@ enum FileOpener {
         let accessing = url.startAccessingSecurityScopedResource()
         defer {
             if accessing { url.stopAccessingSecurityScopedResource() }
-            // AirDropped files land in Documents/Inbox; we've copied what we need.
-            if url.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: url) }
+            // AirDropped files land in this app's own Documents/Inbox; we've copied what we
+            // need. Only there: on a Mac the file opened is the original, wherever it lives.
+            let inbox = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("Inbox", isDirectory: true).resolvingSymlinksInPath().path
+            if url.resolvingSymlinksInPath().path.hasPrefix(inbox + "/") { try? FileManager.default.removeItem(at: url) }
         }
         let data = try Data(contentsOf: url)
         let ext = url.pathExtension.lowercased()

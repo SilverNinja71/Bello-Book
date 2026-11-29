@@ -40,7 +40,8 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("Draw with Finger", isOn: $settings.fingerDraws)
+                    // A Mac has no Apple Pencil to tell apart from a finger: the pointer always writes.
+                    if !Platform.isMac { Toggle("Draw with Finger", isOn: $settings.fingerDraws) }
                     Toggle("Scratch Out to Erase", isOn: $settings.scratchOutToErase)
                     Toggle("Live Text Preview", isOn: $settings.liveTextPreview)
                     Toggle("Check Work As You Write", isOn: $settings.liveWorkChecker)
@@ -50,7 +51,9 @@ struct SettingsView: View {
                 } header: {
                     Text("Writing")
                 } footer: {
-                    Text("With Draw with Finger off, Apple Pencil writes and your finger scrolls — just like MyScript's Active Pen. Scribble over ink to erase it. Double-tap Apple Pencil to switch to the eraser. Live Text Preview reads the line you're writing. Check Work As You Write follows handwriting in real time and verifies math calculations, equations, and derivation steps.")
+                    Text(Platform.isMac
+                         ? "Write with the mouse or trackpad, and scroll with two fingers or the scroll wheel. Scribble over ink to erase it. Live Text Preview reads the line you're writing. Check Work As You Write follows handwriting in real time and verifies math calculations, equations, and derivation steps."
+                         : "With Draw with Finger off, Apple Pencil writes and your finger scrolls — just like MyScript's Active Pen. Scribble over ink to erase it. Double-tap Apple Pencil to switch to the eraser. Live Text Preview reads the line you're writing. Check Work As You Write follows handwriting in real time and verifies math calculations, equations, and derivation steps.")
                 }
 
                 Section("New Pages") {
@@ -69,7 +72,7 @@ struct SettingsView: View {
                 } header: {
                     Text("About")
                 } footer: {
-                    Text("BelloBook has no subscriptions, no ads and no paywalled features. Handwriting recognition runs entirely on your iPad.")
+                    Text("BelloBook has no subscriptions, no ads and no paywalled features. Handwriting recognition runs entirely on your \(Platform.device).")
                 }
             }
             .navigationTitle("Settings")

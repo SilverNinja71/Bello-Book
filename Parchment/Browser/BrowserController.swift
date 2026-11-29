@@ -74,8 +74,12 @@ final class BrowserController: NSObject, ObservableObject {
         return view
     }
 
+    /// Whether pages are asked for in their desktop layout: always on a Mac, and on iPad when
+    /// the setting says so.
+    private var wantsDesktopPages: Bool { Platform.isMac || store.state.settings.requestDesktopSites }
+
     private func makeWebView() -> WKWebView {
-        let desktop = store.state.settings.requestDesktopSites
+        let desktop = wantsDesktopPages
         madeForDesktop = desktop
 
         let configuration = WKWebViewConfiguration()
@@ -172,7 +176,7 @@ final class BrowserController: NSObject, ObservableObject {
 
     /// Call after the "desktop sites" setting changes: pages are asked for again in the new layout.
     func settingsChanged() {
-        guard madeForDesktop != store.state.settings.requestDesktopSites, !webViews.isEmpty else { return }
+        guard madeForDesktop != wantsDesktopPages, !webViews.isEmpty else { return }
         for tabID in Array(webViews.keys) { letGo(tabID) }
         refreshSelected()
         objectWillChange.send()
@@ -319,7 +323,7 @@ extension BrowserController: WKNavigationDelegate {
         guard let url = navigationAction.request.url, AddressResolver.isExternalScheme(url) else { return .allow }
         // A link to another app (obsidian://open?…, mailto:, tel:): hand it over.
         let opened = await UIApplication.shared.open(url)
-        if !opened { notice = "No app on this iPad opens \(url.scheme ?? "that kind of") links." }
+        if !opened { notice = "No app on this \(Platform.device) opens \(url.scheme ?? "that kind of") links." }
         return .cancel
     }
 

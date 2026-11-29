@@ -30,6 +30,10 @@ struct NotebookView: View {
     @State private var choosingPaper = false
     @State private var showMediaVault = false
     @State private var showTextbookPreview = false
+    /// Another device has saved a newer copy of this notebook while it has been open here.
+    @State private var changedElsewhere = false
+    /// Names this editor to the sync engine, which never replaces a notebook an editor is showing.
+    @State private var editorID = UUID()
     @AppStorage("hasCompletedTutorial") private var tutorialDone = false
     /// The browser pane beside the page stays open (or closed) from one notebook to the next.
     @AppStorage("browser.paneOpen") private var browserOpen = false
@@ -61,6 +65,7 @@ struct NotebookView: View {
                 VStack(spacing: 0) {
                     topBar(notebook)
                     if notebook.isPersonalizationKit { kitBanner(notebook) }
+                    if changedElsewhere { changedElsewhereBanner }
                     Divider()
                     GeometryReader { proxy in
                         HStack(spacing: 0) {
@@ -97,19 +102,28 @@ struct NotebookView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
-            SyncEngine.shared.notebookInUse = notebookID
+            SyncEngine.shared.beginUsing(notebookID, editor: editorID)
             if let page = Self.pendingPages.removeValue(forKey: notebookID) { currentPageID = page }
             if currentPageID == nil { currentPageID = notebook?.pages.first?.id }
         }
         .onDisappear {
             editor.canvas?.saveNow()
-            // Going straight to another notebook, its onAppear may already have claimed this.
-            if SyncEngine.shared.notebookInUse == notebookID { SyncEngine.shared.notebookInUse = nil }
-            SyncEngine.shared.syncIfAutomatic()
+            let loadNewer = changedElsewhere
+            SyncEngine.shared.endUsing(editor: editorID)
+            if loadNewer {
+                // The banner promised the newer version on closing, automatic sync or not.
+                Task { await SyncEngine.shared.syncNow() }
+            } else {
+                SyncEngine.shared.syncIfAutomatic()
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             // Never lose the last strokes if the iPad sleeps or the app is closed.
             if phase != .active { editor.canvas?.saveNow() }
+        }
+        .onReceive(SyncEngine.shared.$notebooksChangedElsewhere) { changed in
+            let mine = changed.contains(notebookID)
+            if changedElsewhere != mine { withAnimation { changedElsewhere = mine } }
         }
         .sheet(item: $editor.conversion) { request in
             ConvertSheet(request: request, onConvert: { editor.applyConversion($0) },
@@ -397,7 +411,7 @@ struct NotebookView: View {
                 }
 
             Button { customizingCover = true } label: { Label("Customize Cover…", systemImage: "paintpalette") }
-                Toggle("Draw with Finger", isOn: $settings.fingerDraws)
+                if !Platform.isMac { Toggle("Draw with Finger", isOn: $settings.fingerDraws) }
                 Divider()
                 Button {
                     newTitle = notebook.title
@@ -424,7 +438,7 @@ struct NotebookView: View {
     private func kitBanner(_ notebook: Notebook) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "paintbrush.pointed")
-            Text("Draw in each box with your Apple Pencil, then apply. You can come back and change it any time.")
+            Text("Draw in each box\(Platform.isMac ? "" : " with your Apple Pencil"), then apply. You can come back and change it any time.")
                 .font(.subheadline)
             Spacer()
             Button("Apply to BelloBook") { applyKit(notebook) }
@@ -433,6 +447,21 @@ struct NotebookView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(Color.accentColor.opacity(0.12))
+    }
+
+    /// Shown when this notebook was changed on another device while it was open here.
+    private var changedElsewhereBanner: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "arrow.triangle.2.circlepath")
+            Text("This notebook was changed on another device. Close it to load the newer version. If you write here first, both versions are kept.")
+                .font(.subheadline)
+            Spacer()
+            Button("Close Notebook") { dismiss() }
+                .buttonStyle(.borderedProminent)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Color.orange.opacity(0.14))
     }
 
     // MARK: - Actions
