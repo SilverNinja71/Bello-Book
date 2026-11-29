@@ -376,7 +376,13 @@ enum ObsidianURL {
         if inline {
             link += "&content=" + encode(clip.fullContent)
         } else {
-            link += "&clipboard&content=" + encode("Obsidian couldn't read the clipboard. In Settings → Apps → Obsidian, set Paste from Other Apps to Allow, then clip again.")
+            // Shown in the note if Obsidian is kept from reading the clipboard.
+            #if targetEnvironment(macCatalyst)
+            let help = "Obsidian couldn't read the clipboard. Allow it to paste when macOS asks, then clip again."
+            #else
+            let help = "Obsidian couldn't read the clipboard. In Settings → Apps → Obsidian, set Paste from Other Apps to Allow, then clip again."
+            #endif
+            link += "&clipboard&content=" + encode(help)
         }
         return URL(string: link)
     }

@@ -59,7 +59,7 @@ struct SyncSettingsView: View {
                 } header: {
                     Text(sync.connections.count == 1 ? "Syncing To" : "Syncing To \(sync.connections.count) Places")
                 } footer: {
-                    Text("Every place gets a full copy of every notebook, saved as .parchment files you can open on any iPad with BelloBook. Deleting a notebook here never deletes it from the cloud.")
+                    Text("Every place gets a full copy of every notebook, saved as .parchment files you can open on any iPad or Mac with BelloBook. Deleting a notebook here never deletes it from the cloud.")
                 }
             }
 
@@ -89,7 +89,7 @@ struct SyncSettingsView: View {
             } header: {
                 Text(sync.connections.isEmpty ? "Sign In With" : "Also Back Up To")
             } footer: {
-                Text("For iCloud Drive you're already signed in with this iPad's Apple Account: choose iCloud Drive in the picker, then a folder (or make one called BelloBook). BelloBook is free; backup never needs a subscription.")
+                Text("For iCloud Drive you're already signed in with this \(Platform.device)'s Apple Account: choose iCloud Drive in the picker, then a folder (or make one called BelloBook). To sync an iPad and a Mac with each other, choose the same folder on both. BelloBook is free; backup never needs a subscription.")
             }
         }
         .navigationTitle("Account & Backup")
@@ -133,7 +133,7 @@ struct SyncSettingsView: View {
             Button("Stop and Sign Out", role: .destructive) { if let connection = disconnecting { sync.disconnect(connection, signOut: true) } }
             Button("Stop but Stay Signed In") { if let connection = disconnecting { sync.disconnect(connection, signOut: false) } }
         } message: {
-            Text("Your notebooks stay on this iPad and in that folder.")
+            Text("Your notebooks stay on this \(Platform.device) and in that folder.")
         }
     }
 
@@ -155,10 +155,10 @@ struct SyncSettingsView: View {
                          : syncFailed ? "Backup isn't working right now" : "Your work is backed up")
                         .font(.headline)
                     Text(sync.connections.isEmpty
-                         ? "Right now your work is only on this iPad. If you delete BelloBook, it goes with it. Sign in below and BelloBook keeps a copy of your notebooks, media vault, flashcards, study progress and drawings in your own account."
+                         ? "Right now your work is only on this \(Platform.device). If you delete BelloBook, it goes with it. Sign in below and BelloBook keeps a copy of your notebooks, media vault, flashcards, study progress and drawings in your own account."
                          : syncFailed
-                         ? "The last sync didn't finish, so your newest changes may only be on this iPad. The reason is shown below; tap Sync Now to try again."
-                         : "Your notebooks, media vault, flashcards, study progress and drawings are saved to your account. Sign in to the same place on any iPad, or after reinstalling, and it all comes back.")
+                         ? "The last sync didn't finish, so your newest changes may only be on this \(Platform.device). The reason is shown below; tap Sync Now to try again."
+                         : "Your notebooks, media vault, flashcards, study progress and drawings are saved to your account. Sign in to the same place on any iPad or Mac, or after reinstalling, and it all comes back.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }

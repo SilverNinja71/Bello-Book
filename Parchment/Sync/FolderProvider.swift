@@ -1,10 +1,11 @@
 import Foundation
 
-/// iCloud Drive and every other storage app on the iPad (Box, pCloud, Proton Drive,
-/// Synology Drive, Nextcloud app…) through the Files app's folder picker.
+/// iCloud Drive and every other storage app (Box, pCloud, Proton Drive, Synology Drive,
+/// Nextcloud app…) through the system's folder picker: the Files app on iPad, Finder on a Mac.
 ///
 /// Signing in happens in the system (Settings → Apple Account, or the provider's own app);
-/// BelloBook just remembers the folder you picked with a security-scoped bookmark.
+/// BelloBook just remembers the folder you picked with a security-scoped bookmark. Picking the
+/// same iCloud Drive folder on an iPad and on a Mac is what makes the two sync with each other.
 @MainActor
 final class FolderProvider: CloudProvider {
     let service: CloudService
@@ -14,13 +15,33 @@ final class FolderProvider: CloudProvider {
     }
 
     private var bookmarkKey: String { "sync.folderBookmark.\(service.rawValue)" }
+
+    // A Mac only lets an app back into a folder you picked if the bookmark it kept asks for
+    // that ("security scope"). On iPad a bookmark of a picked folder always carries it, and
+    // the option doesn't exist there.
+    private static var bookmarkCreation: URL.BookmarkCreationOptions {
+        #if targetEnvironment(macCatalyst)
+        return .withSecurityScope
+        #else
+        return []
+        #endif
+    }
+
+    private static var bookmarkResolution: URL.BookmarkResolutionOptions {
+        #if targetEnvironment(macCatalyst)
+        return .withSecurityScope
+        #else
+        return []
+        #endif
+    }
+
     var isSignedIn: Bool { UserDefaults.standard.data(forKey: bookmarkKey) != nil }
 
     /// Remembers a folder chosen in the system picker.
     func connect(to url: URL) throws -> RemoteFolder {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-        let bookmark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+        let bookmark = try url.bookmarkData(options: Self.bookmarkCreation, includingResourceValuesForKeys: nil, relativeTo: nil)
         UserDefaults.standard.set(bookmark, forKey: bookmarkKey)
         return rootFolder()
     }
@@ -30,7 +51,7 @@ final class FolderProvider: CloudProvider {
     }
 
     func accountName() async throws -> String {
-        service == .iCloudDrive ? "Your Apple Account" : (try? rootURL().lastPathComponent) ?? "Files app"
+        service == .iCloudDrive ? "Your Apple Account" : (try? rootURL().lastPathComponent) ?? (Platform.isMac ? "Finder" : "Files app")
     }
 
     func rootFolder() -> RemoteFolder {
@@ -109,9 +130,14 @@ final class FolderProvider: CloudProvider {
             throw ParchmentError.sync("Choose a \(service.title) folder in Settings → Sync.")
         }
         var stale = false
-        let url = try URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
-        if stale, let fresh = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) {
-            UserDefaults.standard.set(fresh, forKey: bookmarkKey)
+        let url = try URL(resolvingBookmarkData: bookmark, options: Self.bookmarkResolution, relativeTo: nil, bookmarkDataIsStale: &stale)
+        if stale {
+            // The folder was moved or renamed: keep a fresh bookmark, made while it is open to us.
+            let accessing = url.startAccessingSecurityScopedResource()
+            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            if let fresh = try? url.bookmarkData(options: Self.bookmarkCreation, includingResourceValuesForKeys: nil, relativeTo: nil) {
+                UserDefaults.standard.set(fresh, forKey: bookmarkKey)
+            }
         }
         return url
     }

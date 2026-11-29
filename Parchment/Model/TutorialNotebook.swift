@@ -18,9 +18,10 @@ extension NotebookStore {
         let pages = [
             page(.ruled, title: "1 · Gestures & Scratch-Out",
                  body: "Scribble back and forth over the handwriting below to scratch-out erase it! "
-                     + "Tip: double-tap your Apple Pencil to switch to the eraser."),
+                     + (Platform.isMac ? "On a Mac the mouse or trackpad is your pen: press and drag to write."
+                                       : "Tip: double-tap your Apple Pencil to switch to the eraser.")),
             page(.ruled, title: "2 · Convert Handwriting to Text",
-                 body: "Select the Convert tool, circle the sentence below with your Pencil, "
+                 body: "Select the Convert tool, circle the sentence below\(Platform.isMac ? "" : " with your Pencil"), "
                      + "and tap Convert to see it turn into typeset text. Undo brings your ink back."),
             page(.dottedLined, title: "3 · Paper Styles",
                  body: "BelloBook has five papers: Lined, Grid, Dotted, Blank and Dotted-Lined (this page). "

@@ -22,7 +22,7 @@ struct PageCanvas: UIViewRepresentable {
         controller.onEditTextBlock = onEditTextBlock
         controller.show(page, of: notebookID)
         controller.apply(tool: editor.pkTool, editorTool: editor.tool,
-                         fingerDraws: settings.fingerDraws, rulerActive: editor.rulerActive)
+                         fingerDraws: settings.handDraws, rulerActive: editor.rulerActive)
     }
 
     static func dismantleUIView(_ view: CanvasContainerView, coordinator: PageCanvasController) {

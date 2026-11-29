@@ -23,14 +23,16 @@ enum CloudService: String, CaseIterable, Identifiable, Codable {
 
     var subtitle: String {
         switch self {
-        case .iCloudDrive: return "Recommended. Uses the Apple Account on this iPad"
+        case .iCloudDrive: return "Recommended. Uses the Apple Account on this \(Platform.device)"
         case .obsidianVault: return "Backs up to your vault and writes your typed notes there as Markdown"
         case .amphiServer: return "One self-hosted server syncs notes, media, audio & photos"
         case .oneDrive: return "Sign in with your Microsoft account"
         case .googleDrive: return "Sign in with your Google account"
         case .dropbox: return "Sign in with your Dropbox account"
         case .webDAV: return "Nextcloud, ownCloud, Synology, Koofr, any WebDAV server"
-        case .otherApp: return "Box, pCloud, Proton Drive, Synology Drive… via the Files app"
+        case .otherApp: return Platform.isMac
+            ? "Box, pCloud, Proton Drive, Synology Drive… any folder in Finder"
+            : "Box, pCloud, Proton Drive, Synology Drive… via the Files app"
         }
     }
 

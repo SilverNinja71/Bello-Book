@@ -131,7 +131,7 @@ struct BrowserSettingsView: View {
         } header: {
             Text("Look")
         } footer: {
-            Text("Pick a set of colors or mix your own, then draw the browser's icons, toolbar backdrop and start page yourself with Apple Pencil.")
+            Text("Pick a set of colors or mix your own, then draw the browser's icons, toolbar backdrop and start page yourself\(Platform.isMac ? "" : " with Apple Pencil").")
         }
     }
 
@@ -222,7 +222,9 @@ struct BrowserSettingsView: View {
         } header: {
             Text("Obsidian")
         } footer: {
-            Text("Clips are handed to the Obsidian app the way Obsidian Web Clipper hands them over. If Obsidian says it can't read the clipboard, open iPad Settings → Apps → Obsidian and set Paste from Other Apps to Allow, or turn the clipboard off here for short notes. Link Clips adds a notebook property pointing at the notebook's own note in your vault.")
+            Text(Platform.isMac
+                 ? "Clips are handed to the Obsidian app the way Obsidian Web Clipper hands them over. If Obsidian can't read the clipboard, allow it to paste when macOS asks, or turn the clipboard off here for short notes. Link Clips adds a notebook property pointing at the notebook's own note in your vault."
+                 : "Clips are handed to the Obsidian app the way Obsidian Web Clipper hands them over. If Obsidian says it can't read the clipboard, open iPad Settings → Apps → Obsidian and set Paste from Other Apps to Allow, or turn the clipboard off here for short notes. Link Clips adds a notebook property pointing at the notebook's own note in your vault.")
         }
     }
 

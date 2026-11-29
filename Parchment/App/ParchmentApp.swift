@@ -13,6 +13,34 @@ struct ParchmentApp: App {
                 .environmentObject(sync)
                 .environmentObject(study)
         }
+        .commands { BelloBookCommands() }
+    }
+}
+
+/// The menu bar on a Mac, and the shortcuts an iPad lists when you hold ⌘ on a keyboard.
+struct BelloBookCommands: Commands {
+    var body: some Commands {
+        #if targetEnvironment(macCatalyst)
+        // On a Mac the library and the open notebook share one window. A second window onto
+        // the same notebook would have the two saving over each other, so File has no New Window.
+        CommandGroup(replacing: .newItem) {
+            Button("Sync Now") { Self.syncNow() }
+                .keyboardShortcut("s", modifiers: .command)
+        }
+        #else
+        CommandGroup(after: .newItem) {
+            Button("Sync Now") { Self.syncNow() }
+                .keyboardShortcut("s", modifiers: .command)
+        }
+        #endif
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") { NotificationCenter.default.post(name: .belloBookShowSettings, object: nil) }
+                .keyboardShortcut(",", modifiers: .command)
+        }
+    }
+
+    private static func syncNow() {
+        Task { @MainActor in await SyncEngine.shared.syncNow() }
     }
 }
 
@@ -77,7 +105,9 @@ struct RootView: View {
                 .keyboardShortcut("k", modifiers: .command)
                 .hidden()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .belloBookShowSettings)) { _ in showSettings = true }
         .onAppear {
+            Platform.prepareWindows()
             // Catch up on reading handwriting for search, a moment after launch.
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { HandwritingIndex.shared.indexEverything() }
             // First arrival: add the hands-on welcome notebook and open it.
@@ -96,9 +126,10 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            // Pull changes when you come back, push them when you leave.
-            if phase == .active || phase == .background {
-                sync.syncIfAutomatic()
+            // Pull changes when you come back, push them when you leave. On a Mac, leaving is
+            // usually just switching to another app while the window stays open.
+            if phase == .active || phase == .background || (Platform.isMac && phase == .inactive) {
+                sync.syncIfAutomatic(includingOpenNotebook: true)
             }
         }
         .alert("Couldn't open file", isPresented: Binding(get: { openError != nil }, set: { if !$0 { openError = nil } })) {

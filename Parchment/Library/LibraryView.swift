@@ -130,7 +130,7 @@ struct LibraryView: View {
                 if let id = deleteTarget?.id { store.delete(id) }
             }
         } message: {
-            Text("This removes it from this iPad. Copies already synced to the cloud are kept.")
+            Text("This removes it from this \(Platform.device). Copies already synced to the cloud are kept.")
         }
     }
 

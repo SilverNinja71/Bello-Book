@@ -2,13 +2,14 @@ import Foundation
 import Combine
 import SwiftUI
 
-/// Two-way sync between this iPad and the folder the user picked in their cloud.
+/// Two-way sync between this device (an iPad or a Mac) and the folder the user picked in their
+/// cloud. Two devices sync with each other by syncing with the same folder.
 ///
 /// Each notebook is stored remotely as one `.parchment` file. On every sync:
 /// - notebooks edited here are uploaded,
 /// - files edited elsewhere are downloaded,
 /// - if both changed, the cloud version is kept as a "(conflict)" copy so nothing is lost,
-/// - new files in the folder (from another iPad) are added to the library.
+/// - new files in the folder (from another device) are added to the library.
 /// Deleting a notebook never deletes the cloud copy.
 @MainActor
 final class SyncEngine: ObservableObject {
@@ -46,9 +47,19 @@ final class SyncEngine: ObservableObject {
 
     /// Sync records per place (connection ID → notebook ID → record).
     private var allRecords: [String: [UUID: Record]] = [:]
+    /// The notebook open on screen. Sync never replaces it under your hands: changes made to
+    /// it elsewhere are taken in once it is closed. What you have written in it is sent when
+    /// you leave the app, ask for a sync, or stop writing for a minute.
+    var notebookInUse: UUID? {
+        didSet { if notebookInUse != oldValue { openNotebookChangedElsewhere = false } }
+    }
+    /// True while the open notebook has a newer copy in the cloud, waiting for it to be closed.
+    /// The editor says so: writing more here would leave two versions to sort out.
+    @Published private(set) var openNotebookChangedElsewhere = false
+    /// Whether the pass that is running sends the open notebook, and whether the next one must.
+    private var sendsOpenNotebook = false
+    private var nextPassSendsOpenNotebook = false
     /// The records of the place being synced right now.
-    /// The notebook open on screen; sync leaves it alone until it's closed.
-    var notebookInUse: UUID?
     private var records: [UUID: Record] {
         get { allRecords[activeConnectionID ?? ""] ?? [:] }
         set { allRecords[activeConnectionID ?? ""] = newValue }
@@ -89,6 +100,17 @@ final class SyncEngine: ObservableObject {
         // Sync a little while after the user stops writing.
         self.store.userDidEdit
             .debounce(for: .seconds(15), scheduler: RunLoop.main)
+            .sink { [weak self] _ in self?.syncIfAutomatic() }
+            .store(in: &cancellables)
+        // After a longer pause, send the open notebook too, so that work left on screen (a Mac
+        // window stays open for days) is there when you pick up another device.
+        self.store.userDidEdit
+            .debounce(for: .seconds(60), scheduler: RunLoop.main)
+            .sink { [weak self] _ in self?.syncIfAutomatic(includingOpenNotebook: true) }
+            .store(in: &cancellables)
+        // And while the app stays open, look every few minutes for changes made elsewhere.
+        Timer.publish(every: 300, on: .main, in: .common)
+            .autoconnect()
             .sink { [weak self] _ in self?.syncIfAutomatic() }
             .store(in: &cancellables)
     }
@@ -136,7 +158,7 @@ final class SyncEngine: ObservableObject {
         await syncNow()
     }
 
-    /// Stops syncing to one place. Notebooks stay on this iPad and in that folder.
+    /// Stops syncing to one place. Notebooks stay on this device and in that folder.
     func disconnect(_ connection: Connection, signOut: Bool) {
         connections.removeAll { $0.id == connection.id }
         allRecords[connection.id] = nil
@@ -150,20 +172,24 @@ final class SyncEngine: ObservableObject {
 
     // MARK: - Syncing
 
-    func syncIfAutomatic() {
+    func syncIfAutomatic(includingOpenNotebook: Bool = false) {
         guard autoSync, !connections.isEmpty else { return }
-        Task { await syncNow() }
+        Task { await syncNow(includingOpenNotebook: includingOpenNotebook) }
     }
 
     /// Syncs with every place, one after another. Notebooks downloaded from one place
     /// are uploaded to the others, so every place ends up with everything.
-    func syncNow() async {
+    ///
+    /// `includingOpenNotebook` also sends what has been written in the notebook open on screen.
+    func syncNow(includingOpenNotebook: Bool = true) async {
         guard !connections.isEmpty else { return }
         if isSyncing {
             syncAgain = true
+            nextPassSendsOpenNotebook = nextPassSendsOpenNotebook || includingOpenNotebook
             return
         }
         isSyncing = true
+        nextPassSendsOpenNotebook = includingOpenNotebook
         defer {
             isSyncing = false
             activeConnectionID = nil
@@ -171,6 +197,8 @@ final class SyncEngine: ObservableObject {
 
         repeat {
             syncAgain = false
+            sendsOpenNotebook = nextPassSendsOpenNotebook
+            nextPassSendsOpenNotebook = false
             var failures: [String] = []
             for connection in connections {
                 activeConnectionID = connection.id
@@ -195,15 +223,23 @@ final class SyncEngine: ObservableObject {
         // here from coming back, while its cloud copy stays safe.
         var handled = Set(records.values.map(\.remoteID))
 
-        // 1. Every local notebook: push, pull or resolve a conflict. The notebook open on
-        // screen waits until you close it, and the built-in tutorial stays local.
-        for notebook in store.notebooks where notebook.id != notebookInUse && notebook.isTutorial != true {
+        // 1. Every local notebook: push, pull or resolve a conflict. The built-in tutorial
+        // stays local. The notebook open on screen is only ever sent, never replaced, and only
+        // on the passes that ask for it.
+        for notebook in store.notebooks where notebook.isTutorial != true {
             let record = records[notebook.id]
             let remote = record.flatMap { remoteByID[$0.remoteID] }
             let localChanged = record.map { notebook.modified.timeIntervalSince($0.localModified) > 0.5 } ?? true
             let remoteChanged = remote.map { remoteModified($0).timeIntervalSince(record?.remoteModified ?? .distantPast) > 1 } ?? false
 
             if let remote { handled.insert(remote.id) }
+
+            if notebook.id == notebookInUse {
+                // A newer copy elsewhere waits until the notebook is closed (then it is taken
+                // in, or kept beside this one if both changed). Until then it is only noted.
+                if remoteChanged { openNotebookChangedElsewhere = true }
+                if remoteChanged || !sendsOpenNotebook { continue }
+            }
 
             switch (remote, localChanged, remoteChanged) {
             case (nil, _, _):
@@ -329,7 +365,7 @@ final class SyncEngine: ObservableObject {
     private func writeMarkdownNotes(in remoteItems: [RemoteItem], with provider: CloudProvider, folder: RemoteFolder) async throws {
         let notes = remoteItems.filter { !$0.isFolder && $0.name.lowercased().hasSuffix(".md") }
         var taken = Set(remoteItems.map { $0.name.lowercased() })
-        // Notebook ID → the note this iPad wrote for it.
+        // Notebook ID → the note this device wrote for it.
         var written = UserDefaults.standard.dictionary(forKey: Self.markdownNotesKey) as? [String: String] ?? [:]
         defer { UserDefaults.standard.set(written, forKey: Self.markdownNotesKey) }
 
@@ -342,7 +378,7 @@ final class SyncEngine: ObservableObject {
                let candidate = notes.first(where: { $0.name.caseInsensitiveCompare("\(baseName).md") == .orderedSame }),
                let data = try? await provider.download(candidate),
                ObsidianVaultSync.notebookID(inFrontmatterOf: String(decoding: data, as: UTF8.self)) == notebook.id {
-                // Written for this notebook before (by another iPad, or before a reinstall).
+                // Written for this notebook before (by another device, or before a reinstall).
                 existing = candidate
             }
             if let existing, let modified = existing.modified, modified.timeIntervalSince(notebook.modified) > -1 {
@@ -398,9 +434,12 @@ final class SyncEngine: ObservableObject {
 
     private func upload(_ notebook: Notebook, named name: String, replacing existing: RemoteItem?,
                         with provider: CloudProvider, folder: RemoteFolder) async throws {
+        // The notebook may have been written in since this pass began (it can be the one open on
+        // screen): what is archived, and remembered as sent, is the notebook as it is now.
+        let sent = store.notebook(notebook.id) ?? notebook
         let data = try store.archive(notebook.id)
         let item = try await provider.upload(data, named: name, to: folder, replacing: existing)
-        records[notebook.id] = Record(remoteID: item.id, localModified: notebook.modified, remoteModified: remoteModified(item))
+        records[notebook.id] = Record(remoteID: item.id, localModified: sent.modified, remoteModified: remoteModified(item))
 
         if savePDFCopies, let pdf = try? store.exportPDF(notebook.id), let pdfData = try? Data(contentsOf: pdf) {
             let pdfName = (name as NSString).deletingPathExtension + ".pdf"
@@ -411,6 +450,9 @@ final class SyncEngine: ObservableObject {
     private func download(_ item: RemoteItem, with provider: CloudProvider) async throws {
         let data = try await provider.download(item)
         let archive = try NotebookArchive.decode(data)
+        // Never replace the notebook that is open on screen (it may have been opened while this
+        // file was on its way). With no record made, the next sync after it closes looks again.
+        if archive.notebook.id == notebookInUse { return }
         // Only replace a local notebook if the cloud copy is newer.
         if let local = store.notebook(archive.notebook.id), local.modified > archive.notebook.modified,
            records[local.id] == nil {

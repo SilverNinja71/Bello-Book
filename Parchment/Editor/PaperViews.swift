@@ -107,8 +107,8 @@ final class TextBlockLayerView: UIView {
             label.textColor = .black
             label.isUserInteractionEnabled = true
             let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
-            // Fingers edit text; Apple Pencil keeps writing over it.
-            tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+            // A finger (or a click) edits text; Apple Pencil keeps writing over it.
+            tap.allowedTouchTypes = Platform.handTouches
             label.addGestureRecognizer(tap)
             addSubview(label)
             labels[block.id] = label

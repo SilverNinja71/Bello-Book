@@ -83,8 +83,8 @@ final class WorkAnnotationLayerView: UIView {
             button.layer.shadowOffset = CGSize(width: 0, height: 2)
 
             let tap = UITapGestureRecognizer(target: self, action: #selector(handleBadgeTap(_:)))
-            // Fingers tap badges; Apple Pencil writes right through them.
-            tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+            // A finger (or a click) taps badges; Apple Pencil writes right through them.
+            tap.allowedTouchTypes = Platform.handTouches
             button.addGestureRecognizer(tap)
 
             addSubview(button)

@@ -160,9 +160,7 @@ final class PageCanvasController: NSObject, PKCanvasViewDelegate, UIPencilIntera
         canvasView.drawingGestureRecognizer.isEnabled = !converting && !typing
         lassoGesture.isEnabled = converting
         textTapGesture.isEnabled = typing
-        lassoGesture.allowedTouchTypes = fingerDraws
-            ? [NSNumber(value: UITouch.TouchType.pencil.rawValue), NSNumber(value: UITouch.TouchType.direct.rawValue)]
-            : [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+        lassoGesture.allowedTouchTypes = fingerDraws ? Platform.pencilTouches + Platform.handTouches : Platform.pencilTouches
         canvasView.isScrollEnabled = !(converting && fingerDraws)
     }
 

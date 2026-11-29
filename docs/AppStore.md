@@ -10,7 +10,7 @@ Everything App Store Connect asks for, written for BelloBook. Character limits a
 | **Subtitle** (30) | Write, convert, study by hand |
 | **Category** | Productivity *(secondary: Education)* |
 | **Price** | Free |
-| **Age rating** | 4+ (answer "None" to every question) |
+| **Age rating** | 17+ (the browser pane means answering Yes to Unrestricted Web Access; see [Age rating](#age-rating)) |
 | **Privacy policy URL** | https://silverninja71.github.io/Parchment/privacy.html |
 | **Support URL** | https://github.com/SilverNinja71/Parchment/issues |
 | **Marketing URL** | https://silverninja71.github.io/Parchment/ |
@@ -111,6 +111,12 @@ Take them on an iPad (top button + volume up) or in the Xcode iPad simulator.
 ## Age rating
 
 The browser pane opens any website, so answer **Yes** to **Unrestricted Web Access** in the age rating questions. Apple then rates the app **17+** (the same as every app with a web browser). If a lower rating matters more than the browser, the browser would have to be left out of the App Store build.
+
+## The Mac app
+
+The same Xcode target builds a Mac app (Mac Catalyst). To offer it, add the **macOS** platform to the app's record in App Store Connect; with the same bundle ID it is one purchase (free here) across iPad and Mac, and it needs its own screenshots. Archive with **My Mac (Mac Catalyst)** selected to upload the Mac build.
+
+The Mac app runs in the App Sandbox. `Mac/BelloBook.entitlements` asks for: outgoing network connections (sync and the browser pane), files the user selects (sync folders, imports, exports) with app-scoped bookmarks so the chosen sync folder can be reopened, and the camera and microphone for web pages in the browser pane only.
 
 ## Before you submit (checklist)
 
