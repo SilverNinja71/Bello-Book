@@ -62,6 +62,8 @@ enum SidebarItem: Hashable {
     case subject(String)
     case flashcards
     case recall
+    /// Pwedo, the vault of Markdown notes.
+    case vault
 }
 
 /// Notability-style layout: a sidebar of notes, subjects and study tools, with the
@@ -95,7 +97,11 @@ struct RootView: View {
         .onChange(of: path, initial: true) { _, path in
             withAnimation { columns = path.isEmpty ? .all : .detailOnly }
         }
-        .onChange(of: selection) { _, _ in path = [] }
+        .onChange(of: selection) { _, selection in
+            path = []
+            // The vault has its own file list and side panel, so it takes the whole window.
+            if selection == .vault { withAnimation { columns = .detailOnly } }
+        }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showCommandPalette) {
             CommandPaletteView(
@@ -164,6 +170,8 @@ struct RootView: View {
             FlashcardsHomeView()
         case .recall:
             RecallHomeView()
+        case .vault:
+            VaultView(onShowLibrary: { withAnimation { columns = .all } })
         }
     }
 }
@@ -221,6 +229,11 @@ struct SidebarView: View {
                 } label: {
                     Label("New Subject", systemImage: "plus")
                 }
+            }
+
+            Section("Vault") {
+                Label { Text(Vault.name) } icon: { PwedoLogo(size: 20) }
+                    .tag(SidebarItem.vault)
             }
 
             Section("Study") {

@@ -112,7 +112,17 @@ protocol CloudProvider: AnyObject {
     /// Uploads a file into `folder`, overwriting `existing` (or a file with the same name).
     func upload(_ data: Data, named name: String, to folder: RemoteFolder, replacing existing: RemoteItem?) async throws -> RemoteItem
     func download(_ item: RemoteItem) async throws -> Data
+    /// Removes a file. Only the vault uses this (a note deleted or renamed in the vault goes
+    /// from the cloud folder too); notebooks are never deleted from the cloud. Places that
+    /// can't do it throw `RemoteDeleteUnsupported`, and the file simply stays.
+    func delete(_ item: RemoteItem) async throws
     func signOut()
+}
+
+struct RemoteDeleteUnsupported: Error {}
+
+extension CloudProvider {
+    func delete(_ item: RemoteItem) async throws { throw RemoteDeleteUnsupported() }
 }
 
 /// Providers that sign in with OAuth in a web sheet.

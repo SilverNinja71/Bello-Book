@@ -65,6 +65,13 @@ final class WebDAVProvider: CloudProvider {
         return folder.child(RemoteItem(id: url.absoluteString, name: name, isFolder: true))
     }
 
+    func delete(_ item: RemoteItem) async throws {
+        guard let credentials, let url = URL(string: item.id) else { throw notSignedIn }
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        try await HTTP.send(authorized(request, credentials))
+    }
+
     func upload(_ data: Data, named name: String, to folder: RemoteFolder, replacing existing: RemoteItem?) async throws -> RemoteItem {
         guard let credentials, let url = URL(string: existing?.id ?? folder.id + name.urlPathSegmentEncoded) else { throw notSignedIn }
         var request = URLRequest(url: url)
