@@ -70,6 +70,12 @@ A BROWSER BESIDE YOUR NOTES
 • Bring your bookmarks from Chrome
 • Draw your own browser icons and theme
 
+PWEDO, A VAULT OF MARKDOWN NOTES
+• Typed notes as plain Markdown files that are yours to keep
+• Link notes together, tag them, and see what links back
+• Tables that work like a small spreadsheet, with formulas
+• Syncs with your cloud, and opens the same notes as an Obsidian vault
+
 MAKE IT YOURS
 • Draw your own icons, covers and alphabet in the Personalization Kit, and BelloBook uses them everywhere
 

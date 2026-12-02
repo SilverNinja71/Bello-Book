@@ -45,6 +45,7 @@ BelloBook is a community project, and contributions of every size are welcome. S
 - **Import PDFs** and write on them. Export any notebook as a PDF or as a `.parchment` file you can AirDrop.
 - **Sync** to iCloud Drive, OneDrive, Google Drive, Dropbox, WebDAV/Nextcloud, your own self-hosted server, an Obsidian vault, or any storage app in the Files app (Box, pCloud, Proton Drive…). You sign in, then save notes in any folder you choose. You can **sync to several places at once**, and each one keeps a full copy. Flashcards, study progress, subjects and your drawn theme are backed up along with the notebooks.
 - **A browser beside the page**: tap the globe in a notebook and a web browser opens next to what you're writing. It searches with Google, clips pages into Obsidian, shares bookmarks and tabs with Chrome, and you can restyle it down to drawing your own icons. See [Browse beside your notes](#5-browse-beside-your-notes).
+- **Pwedo, a vault of Markdown notes**: typed notes kept as plain `.md` files, with links between notes, tables that work like a small spreadsheet, and sync to the same places as your notebooks, an Obsidian vault included. See [Pwedo, the vault](#7-pwedo-the-vault).
 - **On a Mac**: the same app runs on a Mac and keeps in step with your iPad through the sync folder you choose. See [BelloBook on a Mac](#6-bellobook-on-a-mac).
 - **In a browser**: a web version of the Work Checker, Textbook view and flashcards lives in [`docs/`](docs/). See [Try it in a browser](#4-try-it-in-a-browser).
 - **Personalization Kit**: a sheet you draw on to replace the app's name, logo, toolbar icons, notebook covers and title lettering with your own drawings.
@@ -321,6 +322,35 @@ Good to know:
 - Double-click a `.parchment` file or a Personalization Kit in Finder to open it.
 - The browser pane asks for pages as a Mac does (the desktop versions), and hands clips to Obsidian for Mac.
 
+## 7. Pwedo, the vault
+
+**Pwedo** is BelloBook's vault: a folder of plain Markdown notes, beside your handwritten notebooks. Open it from the sidebar. The notes are ordinary `.md` files, so any Markdown app can read them, and nothing about them is locked to BelloBook. It is new: if something doesn't behave, please open an issue.
+
+**The screen.** Files and folders are on the left, the note you are in is in the middle with your other open notes as tabs, and on the right are the note's outline, the notes that link to it, the notes it links to, and the vault's tags. The search box finds notes by name, by words, or by `#tag`.
+
+**Two ways to see a note**, switched at the top:
+- **Rich** shows the note as it reads: headings, lists with boxes you can tick, callouts, properties, and tables as grids. Tap any piece to edit it, and use the bar above for bold, headings, lists, links, tables and callouts.
+- **Markdown** shows the file exactly as it is written, in one plain text box.
+
+Both edit the same text. Nothing is stored anywhere else.
+
+**Linking.** Write `[[Note name]]` to link to a note, or `[[Note name|shown words]]`. Tapping a link opens the note, and makes it if it isn't there yet.
+
+**Tables are small spreadsheets.** Tap a cell to type. Columns are lettered and rows numbered, as in a spreadsheet, with the header as row 1. A cell that starts with `=` is a formula: `=B2*C2`, `=SUM(B2:B9)`, and also `AVERAGE`, `MIN`, `MAX` and `COUNT`. A column's letter opens a menu to sort, align, add or delete; a row's number does the same for rows. In the file the table stays an ordinary Markdown table, so other apps show it as one (they show a formula as written, not its answer). A `.csv` file in the vault opens as one big table.
+
+**Save a copy as** Markdown, plain text, a web page, a PDF, or the note's tables as a `.csv` spreadsheet, from the share button at the top. **Import Files…** in the same menu brings Markdown, text and CSV files in.
+
+**Sync.** The vault syncs with every place under **Settings → Sync**, both ways:
+- With an **Obsidian Vault**, the vault's own notes are Pwedo's notes: both apps open the very same files, and a change in either shows up in the other.
+- Every other place (iCloud Drive, Google Drive, OneDrive, Dropbox, WebDAV, your own server) keeps the notes in a **BelloBook Vault** folder next to your notebooks. Connect an iPad and a Mac to the same place and they share one vault.
+- If a note is changed in two places before a sync, both versions are kept, one marked "(conflict)".
+- A note you delete or rename goes from iCloud Drive, an Obsidian vault, other Files-app folders and WebDAV too. Google Drive, OneDrive, Dropbox and your own server keep the old file, and it won't come back to this device.
+- Deleted notes are kept in a hidden `.trash` folder inside the vault on the device.
+
+On the device the vault is the **Pwedo** folder in BelloBook's own storage, which the Files app (iPad) shows under *On My iPad › BelloBook*.
+
+Not there yet: pictures and other attachments in notes, a graph view, Obsidian's plugins, canvases and bases, and saving as a Word or Google Docs file.
+
 ## How it's built
 
 SwiftUI, PencilKit and WebKit, iPadOS 17+ and macOS 14+ (Mac Catalyst). There is one piece of third-party code: [knap](https://www.npmjs.com/package/knap), the template engine of Obsidian Web Clipper (MIT licence, with Day.js), which the browser uses to read clipping templates. It is bundled as text in `Parchment/Browser/ClipEngineBundle.swift` and runs in JavaScriptCore, with no access to the network, the page or your files. Nothing else comes from outside, and nothing is fetched when you build.
@@ -405,6 +435,12 @@ Ideas and pull requests to improve any of these are very welcome.
 Until OneDrive, Google Drive and Dropbox app IDs are added to `CloudCredentials.swift`, those three services are hidden in the app, so there are no buttons that don't work.
 
 ## Contributing
+
+Pwedo's rules (cutting Markdown into blocks, tables and formulas, links and search, export, what a sync must do) are tested the same way:
+
+```bash
+swiftc -parse-as-library -o /tmp/vault_test Tools/test_vault.swift Parchment/Vault/VaultMarkdown.swift Parchment/Vault/VaultTable.swift Parchment/Vault/VaultModels.swift Parchment/Vault/VaultSyncPlan.swift Parchment/Vault/VaultExport.swift && /tmp/vault_test
+```
 
 Bug reports, ideas, code, icons and docs are all welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 

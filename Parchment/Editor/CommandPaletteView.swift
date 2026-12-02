@@ -61,6 +61,12 @@ struct CommandPaletteView: View {
                         }
                         Button {
                             dismiss()
+                            onSelectSidebar(.vault)
+                        } label: {
+                            Label("Open \(Vault.name), the Markdown Vault", systemImage: "doc.text")
+                        }
+                        Button {
+                            dismiss()
                             onSelectSidebar(.recall)
                         } label: {
                             Label("Active Recall Practice", systemImage: "brain.head.profile")

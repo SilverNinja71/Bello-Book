@@ -137,6 +137,22 @@ final class FolderProvider: CloudProvider {
         }
     }
 
+    func delete(_ item: RemoteItem) async throws {
+        let root = try rootURL()
+        let url = root.appendingPathComponent(item.id)
+        try await withAccess(root) {
+            var coordinationError: NSError?
+            var removeError: Error?
+            NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError) { target in
+                // Into the system's trash where there is one, so a deletion can be undone there.
+                do {
+                    do { try FileManager.default.trashItem(at: target, resultingItemURL: nil) } catch { try FileManager.default.removeItem(at: target) }
+                } catch { removeError = error }
+            }
+            if let error = coordinationError ?? removeError { throw error }
+        }
+    }
+
     // MARK: - Helpers
 
     private func rootURL() throws -> URL {
