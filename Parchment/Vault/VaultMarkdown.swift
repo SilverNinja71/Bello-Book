@@ -298,7 +298,8 @@ enum MarkdownDocument {
             rest = after[close.upperBound...]
             guard !inside.contains("\n") else { continue }
             let target = inside.prefix { $0 != "|" && $0 != "#" }.trimmingCharacters(in: .whitespaces)
-            if !target.isEmpty, !links.contains(target) { links.append(target) }
+            // ![[photo.png]] shows a picture; it isn't a link to a note.
+            if !target.isEmpty, !Vault.isImage(target), !links.contains(target) { links.append(target) }
         }
         return links
     }

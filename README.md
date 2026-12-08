@@ -79,6 +79,12 @@ If you change the code on the Mac, rebuild the package and AirDrop the new zip:
 zsh Tools/make_playground.sh
 ```
 
+No Mac? `Tools/make_playground.py` builds the same zip on any computer with Python 3:
+
+```bash
+python3 Tools/make_playground.py
+```
+
 ### Option B — Xcode on a Mac
 
 You need **Xcode 16 or newer**. It needs about 40 GB of free space. Xcode can also live on an external SSD: download it from <https://developer.apple.com/download/applications/> and expand it onto the drive.
@@ -338,7 +344,18 @@ Both edit the same text. Nothing is stored anywhere else.
 
 **Tables are small spreadsheets.** Tap a cell to type. Columns are lettered and rows numbered, as in a spreadsheet, with the header as row 1. A cell that starts with `=` is a formula: `=B2*C2`, `=SUM(B2:B9)`, and also `AVERAGE`, `MIN`, `MAX` and `COUNT`. A column's letter opens a menu to sort, align, add or delete; a row's number does the same for rows. In the file the table stays an ordinary Markdown table, so other apps show it as one (they show a formula as written, not its answer). A `.csv` file in the vault opens as one big table.
 
-**Save a copy as** Markdown, plain text, a web page, a PDF, or the note's tables as a `.csv` spreadsheet, from the share button at the top. **Import Files…** in the same menu brings Markdown, text and CSV files in.
+**Pictures.** Tap the photo button in the formatting bar to add a picture from your photo library or from a file. It is kept in the vault's **Attachments** folder and written into the note the way Obsidian does it, `![[Picture.jpg]]`, so both apps show it.
+- `![[Picture.jpg|300]]` shows it 300 points wide. `![a caption](Picture.jpg)` and `![](https://…)` (a picture on the web) work too.
+- Pictures show in Rich view, in paragraphs. In lists, quotes and tables they stay as text.
+- Big photos are shrunk to 2400 points across and saved as JPEG, so the vault stays quick to sync. PNG, JPEG, GIF, HEIC, WebP, BMP and TIFF files already in a vault are shown as they are.
+- Pictures are listed with the notes on the left (tap one to see it), and they sync like notes.
+
+**Graph.** The dots button at the top shows the vault as a graph: every note a dot, every `[[link]]` a line, bigger dots for notes with more links. The open note and the notes it links with are yellow.
+- Drag to move around, pinch (or use the − and + buttons) to zoom, and tap a dot to open its note.
+- **Around This Note** shows only the notes within two links of the open one.
+- Notes that are linked to but not written yet are dashed circles. Tap one to make the note. **Notes not written yet** hides them.
+
+**Save a copy as** Markdown, plain text, a web page, a PDF, or the note's tables as a `.csv` spreadsheet, from the share button at the top. A web page or PDF carries the note's pictures inside it. **Import Files…** in the same menu brings Markdown, text, CSV and picture files in.
 
 **Sync.** The vault syncs with every place under **Settings → Sync**, both ways:
 - With an **Obsidian Vault**, the vault's own notes are Pwedo's notes: both apps open the very same files, and a change in either shows up in the other.
@@ -349,7 +366,7 @@ Both edit the same text. Nothing is stored anywhere else.
 
 On the device the vault is the **Pwedo** folder in BelloBook's own storage, which the Files app (iPad) shows under *On My iPad › BelloBook*.
 
-Not there yet: pictures and other attachments in notes, a graph view, Obsidian's plugins, canvases and bases, and saving as a Word or Google Docs file.
+Not there yet: attachments that aren't pictures (PDFs, audio), embedding one note inside another, Obsidian's plugins, canvases and bases, and saving as a Word or Google Docs file.
 
 ## How it's built
 
@@ -439,7 +456,7 @@ Until OneDrive, Google Drive and Dropbox app IDs are added to `CloudCredentials.
 Pwedo's rules (cutting Markdown into blocks, tables and formulas, links and search, export, what a sync must do) are tested the same way:
 
 ```bash
-swiftc -parse-as-library -o /tmp/vault_test Tools/test_vault.swift Parchment/Vault/VaultMarkdown.swift Parchment/Vault/VaultTable.swift Parchment/Vault/VaultModels.swift Parchment/Vault/VaultSyncPlan.swift Parchment/Vault/VaultExport.swift && /tmp/vault_test
+swiftc -parse-as-library -o /tmp/vault_test Tools/test_vault.swift Parchment/Vault/VaultMarkdown.swift Parchment/Vault/VaultTable.swift Parchment/Vault/VaultModels.swift Parchment/Vault/VaultSyncPlan.swift Parchment/Vault/VaultExport.swift Parchment/Vault/VaultGraph.swift && /tmp/vault_test
 ```
 
 Bug reports, ideas, code, icons and docs are all welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -28,6 +28,7 @@ enum VaultExport {
         }
         text += rest
         text = escape(text)
+        text = replacing(#"(?i)!\[\[([^\]|]+\.(?:png|jpe?g|gif|heic|webp|bmp|tiff?))(?:\|[^\]]*)?\]\]"#, in: text, with: "<img alt=\"$1\" src=\"$1\">")
         text = replacing(#"!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]"#, in: text, with: "<em>$1</em>")
         text = replacing(#"!\[([^\]]*)\]\(([^)\s]+)\)"#, in: text, with: "<img alt=\"$1\" src=\"$2\">")
         text = replacing(#"\[\[([^\]|]+)\|([^\]]+)\]\]"#, in: text, with: "<a class=\"wikilink\">$2</a>")
@@ -154,6 +155,25 @@ enum VaultExport {
         </html>
 
         """
+    }
+
+    /// Puts the vault's own pictures into the page itself, so the page still shows them once
+    /// it has left the vault. `source` gives a picture's `src` (a "data:" address) from the
+    /// name the note used, or nil to leave it as it is.
+    static func embeddingImages(in html: String, source: (String) -> String?) -> String {
+        let pattern = try! NSRegularExpression(pattern: #"(<img alt="[^"]*" src=")([^"]+)(">)"#)
+        let whole = html as NSString
+        var result = ""
+        var position = 0
+        for match in pattern.matches(in: html, range: NSRange(location: 0, length: whole.length)) {
+            let range = match.range(at: 2)
+            let target = whole.substring(with: range).replacingOccurrences(of: "&lt;", with: "<")
+                .replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&amp;", with: "&")
+            guard !VaultEmbed.isWebAddress(target), !target.lowercased().hasPrefix("data:"), let replacement = source(target) else { continue }
+            result += whole.substring(with: NSRange(location: position, length: range.location - position)) + escape(replacement)
+            position = range.location + range.length
+        }
+        return result + whole.substring(from: position)
     }
 
     // MARK: - Plain text
