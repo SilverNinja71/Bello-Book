@@ -54,6 +54,7 @@ struct VaultView: View {
     @State private var importing = false
     @State private var problem: String?
     @State private var restored = false
+    @State private var showGraph = false
 
     /// What the name box is being asked for.
     private enum Naming: Identifiable {
@@ -94,8 +95,19 @@ struct VaultView: View {
                     Divider()
                 }
                 VStack(spacing: 0) {
-                    if !tabs.isEmpty { tabBar }
-                    if let selected, store.exists(selected) {
+                    if !tabs.isEmpty, !showGraph { tabBar }
+                    if showGraph {
+                        VaultGraphView(current: selected.flatMap { store.notes.contains($0) ? $0 : nil }) { node in
+                            showGraph = false
+                            if node.exists { open(node.id) } else { follow(node.title, from: selected ?? "") }
+                        }
+                    } else if let selected, Vault.isImage(selected), store.exists(selected) {
+                        ScrollView {
+                            VaultPictureView(target: "/" + selected, widest: 1400)
+                                .padding(24)
+                                .frame(maxWidth: .infinity)
+                        }
+                    } else if let selected, store.exists(selected) {
                         VaultNoteEditor(path: selected, mode: mode, scrollTarget: $scrollTarget, onOpenLink: { follow($0, from: selected) })
                             .id(selected)
                     } else {
@@ -103,7 +115,7 @@ struct VaultView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if showPanel, let selected, store.exists(selected) {
+                if showPanel, !showGraph, let selected, store.notes.contains(selected) {
                     Divider()
                     sidePanel(for: selected).frame(width: 250)
                 }
@@ -127,7 +139,7 @@ struct VaultView: View {
         .onChange(of: selected) { _, selected in savedSelection = selected ?? "" }
         .onChange(of: store.notes) { _, notes in
             // Notes that a sync or a deletion took away close their tabs.
-            let gone = tabs.filter { !notes.contains($0) }
+            let gone = tabs.filter { !notes.contains($0) && !store.attachments.contains($0) }
             if !gone.isEmpty {
                 tabs.removeAll { gone.contains($0) }
                 if let selected, gone.contains(selected) { self.selected = tabs.last }
@@ -161,7 +173,7 @@ struct VaultView: View {
             Text(problem ?? "")
         }
         .sheet(item: $shareItem) { item in ActivityView(items: [item.url]) }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText, .commaSeparatedText, .text], allowsMultipleSelection: true) { result in
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText, .commaSeparatedText, .text, .image], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result, let first = store.importFiles(urls, into: currentFolder).first { open(first) }
         }
     }
@@ -171,6 +183,7 @@ struct VaultView: View {
     private var currentFolder: String { selected.map(Vault.folder(of:)) ?? "" }
 
     private func open(_ path: String) {
+        showGraph = false
         if !tabs.contains(path) { tabs.append(path) }
         selected = path
     }
@@ -222,6 +235,11 @@ struct VaultView: View {
 
     private func export(_ kind: VaultStore.ExportKind) {
         guard let selected else { return }
+        // A picture is shared as the file it is.
+        if Vault.isImage(selected) {
+            shareItem = ShareItem(url: store.root.appendingPathComponent(selected))
+            return
+        }
         do {
             shareItem = ShareItem(url: try store.export(selected, as: kind))
         } catch {
@@ -261,6 +279,15 @@ struct VaultView: View {
             }
             .pickerStyle(.segmented)
             .frame(width: 170)
+            .disabled(showGraph)
+
+            Button { withAnimation(.snappy) { showGraph.toggle() } } label: {
+                Image(systemName: "point.3.connected.trianglepath.dotted")
+                    .padding(5)
+                    .background(showGraph ? Vault.accentSoft : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+            }
+            .accessibilityLabel(showGraph ? "Close the graph" : "Graph")
+            .help("Graph")
 
             Menu {
                 Section("Save a Copy As") {
@@ -321,7 +348,7 @@ struct VaultView: View {
 
             if query.trimmingCharacters(in: .whitespaces).isEmpty {
                 List {
-                    OutlineGroup(VaultTreeNode.tree(notes: store.notes, folders: store.folders), children: \.children) { node in
+                    OutlineGroup(VaultTreeNode.tree(notes: store.notes + store.attachments, folders: store.folders), children: \.children) { node in
                         fileRow(node)
                     }
                 }
@@ -355,7 +382,7 @@ struct VaultView: View {
                 }
         } else {
             Button { open(node.path) } label: {
-                Label(node.name, systemImage: node.path.lowercased().hasSuffix(".csv") ? "tablecells" : "doc.text")
+                Label(node.name, systemImage: Vault.isImage(node.path) ? "photo" : node.path.lowercased().hasSuffix(".csv") ? "tablecells" : "doc.text")
                     .foregroundStyle(.primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

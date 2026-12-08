@@ -1,5 +1,8 @@
 import SwiftUI
 import UIKit
+#if canImport(ImageIO)
+import ImageIO
+#endif
 
 /// Pwedo's files: a folder of Markdown notes on this device, kept in step with the same folder
 /// in every place BelloBook syncs with.
@@ -37,6 +40,8 @@ final class VaultStore: ObservableObject {
 
     /// Every note's path inside the vault ("Projects/Plan.md").
     @Published private(set) var notes: [String] = []
+    /// Every picture's path inside the vault ("Attachments/Photo.jpg").
+    @Published private(set) var attachments: [String] = []
     @Published private(set) var folders: [String] = []
     @Published private(set) var index = VaultIndex()
     @Published private(set) var syncState = SyncState.idle
@@ -50,6 +55,7 @@ final class VaultStore: ObservableObject {
     private var syncAgain = false
     private var pendingSync: Task<Void, Never>?
     private let files = FileManager.default
+    private let pictures = NSCache<NSString, UIImage>()
 
     private init() {
         root = files.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(Vault.name, isDirectory: true)
@@ -79,6 +85,7 @@ final class VaultStore: ObservableObject {
     /// Looks at the folder again: which notes and folders there are, and what each note says.
     func reload() {
         var foundNotes: [String] = []
+        var foundPictures: [String] = []
         var foundFolders: [String] = []
         var fresh = VaultIndex()
         let base = root.resolvingSymlinksInPath().path
@@ -94,10 +101,13 @@ final class VaultStore: ObservableObject {
                     foundNotes.append(path)
                     let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
                     fresh.update(path: path, text: text, modified: values?.contentModificationDate ?? Date())
+                } else if Vault.isImage(path) {
+                    foundPictures.append(path)
                 }
             }
         }
         notes = foundNotes.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        attachments = foundPictures.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         folders = foundFolders.sorted()
         index = fresh
     }
@@ -179,19 +189,97 @@ final class VaultStore: ObservableObject {
         if (try? files.moveItem(at: url(path), to: kept)) == nil { try? files.removeItem(at: url(path)) }
     }
 
-    /// Copies files picked elsewhere (Markdown, text, CSV) into a folder of the vault.
+    /// Copies files picked elsewhere (Markdown, text, CSV, pictures) into a folder of the
+    /// vault. Gives the notes that were added.
     func importFiles(_ urls: [URL], into folder: String) -> [String] {
         var added: [String] = []
         for source in urls {
             let accessing = source.startAccessingSecurityScopedResource()
             defer { if accessing { source.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: source), let text = String(data: data, encoding: .utf8) else { continue }
+            guard let data = try? Data(contentsOf: source) else { continue }
+            if Vault.isImage(source.lastPathComponent) {
+                addPicture(data, named: source.deletingPathExtension().lastPathComponent, in: folder)
+                continue
+            }
+            guard let text = String(data: data, encoding: .utf8) else { continue }
             let ext = Vault.isNote(source.lastPathComponent) ? source.pathExtension.lowercased() : "md"
             let file = Vault.freeName(Vault.safeName(source.deletingPathExtension().lastPathComponent), extension: ext) { exists(Vault.join(folder, $0)) }
             save(text, to: Vault.join(folder, file))
             added.append(Vault.join(folder, file))
         }
         return added
+    }
+
+    // MARK: - Pictures
+
+    /// The picture file a note means by `![[name.png]]`, if it is in the vault.
+    func attachment(_ target: String, from source: String) -> String? {
+        Vault.resolveAttachment(target, from: source, in: attachments)
+    }
+
+    /// A picture from the vault, made no bigger than a screen needs.
+    func picture(at path: String) -> UIImage? {
+        guard isAllowed(path) else { return nil }
+        let key = "\(path)|\(modified(path).timeIntervalSince1970)" as NSString
+        if let kept = pictures.object(forKey: key) { return kept }
+        guard let image = Self.loadPicture(url(path)) else { return nil }
+        pictures.setObject(image, forKey: key)
+        return image
+    }
+
+    private static func loadPicture(_ file: URL) -> UIImage? {
+        #if canImport(ImageIO)
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                        kCGImageSourceThumbnailMaxPixelSize: 2000]
+        if let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+           let small = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
+            return UIImage(cgImage: small)
+        }
+        #endif
+        return UIImage(contentsOfFile: file.path)
+    }
+
+    /// Puts a picture into the vault and gives its path. PNGs and GIFs of a sensible size are
+    /// kept as they are; anything else (a camera's HEIC, a huge photo) becomes a JPEG no more
+    /// than 2400 points across, so the vault stays quick to sync.
+    @discardableResult
+    func addPicture(_ data: Data, named name: String? = nil, in folder: String = Vault.attachmentsFolder) -> String? {
+        let bytes = [UInt8](data.prefix(4))
+        var kind = bytes.starts(with: [0x89, 0x50, 0x4E, 0x47]) ? "png" : bytes.starts(with: [0x47, 0x49, 0x46]) ? "gif" : "jpg"
+        var saved = data
+        if kind == "jpg" || data.count > 3_000_000 {
+            guard let image = UIImage(data: data) else { return nil }
+            let longest = max(image.size.width, image.size.height)
+            let scale = longest > 2400 ? 2400 / longest : 1
+            let size = CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let drawn = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+            guard let jpeg = drawn.jpegData(compressionQuality: 0.85) else { return nil }
+            saved = jpeg
+            kind = "jpg"
+        }
+        let stamp = DateFormatter()
+        stamp.locale = Locale(identifier: "en_US_POSIX")
+        stamp.dateFormat = "yyyy-MM-dd HHmmss"
+        let wanted = Vault.safeName(name ?? "Picture \(stamp.string(from: Date()))")
+        let file = Vault.freeName(wanted, extension: kind) { exists(Vault.join(folder, $0)) }
+        let path = Vault.join(folder, file)
+        guard isAllowed(path) else { return nil }
+        try? files.createDirectory(at: url(path).deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard (try? saved.write(to: url(path), options: .atomic)) != nil else { return nil }
+        reload()
+        syncSoon()
+        return path
+    }
+
+    /// A vault picture as an address that carries the picture itself, for a page that leaves
+    /// the vault.
+    private func dataAddress(for target: String, from source: String) -> String? {
+        guard let path = attachment(target, from: source), let data = try? Data(contentsOf: url(path)) else { return nil }
+        let ext = (path as NSString).pathExtension.lowercased()
+        let type = ext == "jpg" ? "jpeg" : ext == "tif" ? "tiff" : ext
+        return "data:image/\(type);base64," + data.base64EncodedString()
     }
 
     // MARK: - Saving as other kinds of file
@@ -204,18 +292,21 @@ final class VaultStore: ObservableObject {
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appendingPathComponent(Vault.safeName(title) + "." + kind.fileExtension)
         try? files.removeItem(at: file)
+        var page: String {
+            VaultExport.embeddingImages(in: VaultExport.html(title: title, markdown: markdown)) { dataAddress(for: $0, from: path) }
+        }
         switch kind {
         case .markdown:
             try markdown.write(to: file, atomically: true, encoding: .utf8)
         case .text:
             try VaultExport.plainText(markdown).write(to: file, atomically: true, encoding: .utf8)
         case .html:
-            try VaultExport.html(title: title, markdown: markdown).write(to: file, atomically: true, encoding: .utf8)
+            try page.write(to: file, atomically: true, encoding: .utf8)
         case .csv:
             guard let csv = VaultExport.csv(markdown) else { throw ParchmentError.invalidFile("This note has no tables to save as a spreadsheet.") }
             try csv.write(to: file, atomically: true, encoding: .utf8)
         case .pdf:
-            try Self.pdf(fromHTML: VaultExport.html(title: title, markdown: markdown)).write(to: file, options: .atomic)
+            try Self.pdf(fromHTML: page).write(to: file, options: .atomic)
         }
         return file
     }
@@ -301,7 +392,7 @@ final class VaultStore: ObservableObject {
         syncState = .syncing("Checking \(connection.service.title)…")
         let base = try await remoteRoot(for: connection, provider: provider)
 
-        // What is there: every note, and every folder it could go in.
+        // What is there: every note and picture, and every folder one could go in.
         var remoteItems: [String: RemoteItem] = [:]
         var remoteFolders: [String: RemoteFolder] = ["": base]
         var toVisit = [""]
@@ -312,14 +403,14 @@ final class VaultStore: ObservableObject {
                 if item.isFolder {
                     remoteFolders[path] = folder.child(item)
                     toVisit.append(path)
-                } else if Vault.isNote(item.name) {
+                } else if Vault.isVaultFile(item.name) {
                     remoteItems[path] = item
                 }
             }
         }
 
         reload()
-        let local = Dictionary(uniqueKeysWithValues: notes.map { ($0, VaultSyncPlan.FileState(modified: modified($0))) })
+        let local = Dictionary(uniqueKeysWithValues: (notes + attachments).map { ($0, VaultSyncPlan.FileState(modified: modified($0))) })
         let remote = remoteItems.mapValues { VaultSyncPlan.FileState(modified: $0.modified ?? .distantPast) }
         var known = records[connection.id] ?? [:]
         defer { records[connection.id] = known }
@@ -414,6 +505,8 @@ final class VaultStore: ObservableObject {
     - [ ] Link notes with double brackets, like [[My first note]] (tap it to make the note)
     - [ ] Tag things: #welcome
     - [ ] Tick these boxes
+    - [ ] Add a picture with the photo button in the bar above
+    - [ ] Open the graph (the dots button at the top) to see how your notes connect
 
     ## Tables work like a small spreadsheet
     Tap a cell to type. A cell that starts with `=` is a formula.

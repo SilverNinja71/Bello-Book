@@ -5,7 +5,7 @@ import Foundation
 //
 //   swiftc -parse-as-library -o /tmp/vault_test Tools/test_vault.swift Parchment/Vault/VaultMarkdown.swift \
 //     Parchment/Vault/VaultTable.swift Parchment/Vault/VaultModels.swift Parchment/Vault/VaultSyncPlan.swift \
-//     Parchment/Vault/VaultExport.swift && /tmp/vault_test
+//     Parchment/Vault/VaultExport.swift Parchment/Vault/VaultGraph.swift && /tmp/vault_test
 
 var failures = 0
 var checks = 0
@@ -71,6 +71,8 @@ struct VaultTests {
         index()
         export()
         syncPlan()
+        pictures()
+        graph()
         print(failures == 0 ? "✓ Vault: all \(checks) checks pass." : "✗ Vault: \(failures) of \(checks) checks failed.")
         exit(failures == 0 ? 0 : 1)
     }
@@ -290,5 +292,92 @@ struct VaultTests {
         equal(Plan.actions(local: ["New.md": at(5)], remote: ["Old.md": at(0)], records: ["Old.md": record]), [.upload("New.md"), .removeRemote("Old.md")])
         equal(Plan.conflictName(for: "A/Plan.md") { _ in false }, "A/Plan (conflict).md")
         equal(Plan.conflictName(for: "Plan.md") { $0 == "Plan (conflict).md" }, "Plan (conflict 2).md")
+    }
+
+    static func pictures() {
+        typealias Piece = VaultEmbed.Piece
+        equal(VaultEmbed.pieces(of: "Before ![[cat.png]] after"), [.text("Before"), .image(target: "cat.png", alt: "", width: nil), .text("after")])
+        equal(VaultEmbed.pieces(of: "![[Shots/Cat photo.JPG|300]]"), [.image(target: "Shots/Cat photo.JPG", alt: "", width: 300)])
+        equal(VaultEmbed.pieces(of: "![[cat.png|300x200]]"), [.image(target: "cat.png", alt: "", width: 300)])
+        equal(VaultEmbed.pieces(of: "![[cat.png|a cat]]"), [.image(target: "cat.png", alt: "a cat", width: nil)])
+        equal(VaultEmbed.pieces(of: "![A cat](pics/cat.png)"), [.image(target: "pics/cat.png", alt: "A cat", width: nil)])
+        equal(VaultEmbed.pieces(of: "![A cat|120](cat%20one.png \"title\")"), [.image(target: "cat%20one.png", alt: "A cat", width: 120)])
+        equal(VaultEmbed.pieces(of: "![](https://example.com/a?b=1)"), [.image(target: "https://example.com/a?b=1", alt: "", width: nil)])
+        equal(VaultEmbed.pieces(of: "![[Another note]] and [[cat.png]] and ![x](file.pdf)"), [.text("![[Another note]] and [[cat.png]] and ![x](file.pdf)")], "only pictures are shown")
+        equal(VaultEmbed.pieces(of: "![[a.png]]\n![[b.gif]]"), [.image(target: "a.png", alt: "", width: nil), .image(target: "b.gif", alt: "", width: nil)])
+        check(VaultEmbed.hasImage("x ![[a.png]]") && !VaultEmbed.hasImage("x [[a.png]] ![[Note]]"), "hasImage")
+        equal(VaultEmbed.pieces(of: ""), [])
+
+        check(Vault.isImage("A/b.PNG") && !Vault.isImage("b.md") && Vault.isVaultFile("b.md") && Vault.isVaultFile("b.jpeg") && !Vault.isVaultFile("b.pdf"), "kinds of file")
+        let files = ["Attachments/cat.png", "Notes/cat.png", "Notes/Deep/dog.jpg", "Cat One.png"]
+        equal(Vault.resolveAttachment("cat.png", from: "Notes/Sun.md", in: files), "Notes/cat.png", "beside the note first")
+        equal(Vault.resolveAttachment("cat.png", from: "Tides.md", in: files), "Attachments/cat.png", "otherwise the first by name")
+        equal(Vault.resolveAttachment("Deep/dog.jpg", from: "Notes/Sun.md", in: files), "Notes/Deep/dog.jpg", "a path from the note's folder")
+        equal(Vault.resolveAttachment("deep/DOG.jpg", from: "Tides.md", in: files), "Notes/Deep/dog.jpg", "the end of a path")
+        equal(Vault.resolveAttachment("./cat%20one.png", from: "Tides.md", in: files), "Cat One.png")
+        equal(Vault.resolveAttachment("/Attachments/cat.png", from: "Notes/Sun.md", in: files), "Attachments/cat.png")
+        equal(Vault.resolveAttachment("../secret.png", from: "Notes/Sun.md", in: files), nil)
+        equal(Vault.resolveAttachment("bird.png", from: "Tides.md", in: files), nil)
+
+        equal(MarkdownDocument.wikiLinks(in: "![[cat.png]] [[Moon]] ![[Sun]]"), ["Moon", "Sun"], "a picture is not a link to a note")
+
+        equal(VaultExport.inlineHTML("![[My cat.png|200]]"), "<img alt=\"My cat.png\" src=\"My cat.png\">")
+        equal(VaultExport.inlineHTML("![[Note]]"), "<em>Note</em>")
+        let page = "<p><img alt=\"a\" src=\"My &amp; cat.png\"> <img alt=\"b\" src=\"https://e.com/x.png\"> <img alt=\"c\" src=\"gone.png\"></p>"
+        equal(VaultExport.embeddingImages(in: page) { $0 == "My & cat.png" ? "data:image/png;base64,AA==" : nil },
+              "<p><img alt=\"a\" src=\"data:image/png;base64,AA==\"> <img alt=\"b\" src=\"https://e.com/x.png\"> <img alt=\"c\" src=\"gone.png\"></p>")
+        equal(VaultExport.plainText("See ![[cat.png]] and ![a cat](c.png)"), "See cat.png and a cat\n")
+    }
+
+    static func graph() {
+        var index = VaultIndex()
+        let now = Date()
+        index.update(path: "Tides.md", text: "[[Moon]] [[Sun]] [[Tides]] ![[chart.png]]", modified: now)
+        index.update(path: "Moon.md", text: "Back to [[Tides]] and [[tides]]. [[Not written]]", modified: now)
+        index.update(path: "Notes/Sun.md", text: "[[Not Written]] [[Mars]]", modified: now)
+        index.update(path: "Alone.md", text: "Nothing.", modified: now)
+
+        let graph = VaultGraph(index: index)
+        equal(graph.nodes.map(\.id), ["?mars", "?not written", "Alone.md", "Moon.md", "Notes/Sun.md", "Tides.md"])
+        equal(graph.edges.count, 5, "one line per pair, none to itself, none to a picture")
+        check(graph.edges.contains(VaultGraph.Edge("Tides.md", "Moon.md")) && graph.edges.contains(VaultGraph.Edge("?not written", "Moon.md")), "lines")
+        equal(graph.nodes.first { $0.id == "Tides.md" }?.links, 2)
+        equal(graph.nodes.first { $0.id == "?not written" }.map { [$0.title, "\($0.exists)", "\($0.links)"] }, ["Not written", "false", "2"])
+        equal(graph.nodes.first { $0.id == "Alone.md" }?.links, 0)
+        equal(graph.neighbors(of: "Moon.md"), ["Tides.md", "?not written"])
+
+        let written = VaultGraph(index: index, includeUnwritten: false)
+        equal(written.nodes.count, 4)
+        equal(written.edges.count, 2)
+
+        let near = graph.around("Tides.md")
+        equal(near.nodes.map(\.id), ["Moon.md", "Notes/Sun.md", "Tides.md"])
+        equal(near.edges.count, 2)
+        equal(graph.around("Tides.md", depth: 2).nodes.count, 5)
+        equal(graph.around("Alone.md").nodes.map(\.id), ["Alone.md"])
+
+        let places = graph.layout()
+        equal(places.count, 6)
+        equal(places, graph.layout(), "the same graph gets the same picture")
+        check(places.values.allSatisfy { $0.x.isFinite && $0.y.isFinite && abs($0.x) < 2000 && abs($0.y) < 2000 }, "dots stay in reach")
+        func distance(_ a: String, _ b: String) -> Double {
+            guard let p = places[a], let q = places[b] else { return .nan }
+            return ((p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y)).squareRoot()
+        }
+        let ids = graph.nodes.map(\.id)
+        var closest = Double.infinity
+        for a in ids { for b in ids where a < b { closest = min(closest, distance(a, b)) } }
+        check(closest > 25, "no two dots on top of each other (closest \(closest))")
+        check(distance("Tides.md", "Moon.md") < distance("Alone.md", "?mars"), "linked notes sit closer than unlinked ones")
+        equal(VaultGraph().layout(), [:])
+        equal(written.around("Alone.md").layout(), ["Alone.md": VaultGraph.Point(x: 0, y: 0)])
+
+        // A big vault still lays out, and quickly.
+        var big = VaultIndex()
+        for number in 0..<400 { big.update(path: "N\(number).md", text: "[[N\((number * 7 + 1) % 400)]] [[N\(number / 3)]]", modified: now) }
+        let started = Date()
+        let bigPlaces = VaultGraph(index: big).layout()
+        check(bigPlaces.count == 400 && bigPlaces.values.allSatisfy { $0.x.isFinite }, "400 notes")
+        check(Date().timeIntervalSince(started) < 5, "400 notes took \(Date().timeIntervalSince(started)) s")
     }
 }

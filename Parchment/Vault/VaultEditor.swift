@@ -1,4 +1,6 @@
 import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
 import UIKit
 
 // The note editor of Pwedo, BelloBook's vault. A note is shown two ways:
@@ -181,6 +183,10 @@ struct VaultNoteEditor: View {
     @State private var loaded = false
     @State private var editingBlock: Int?
     @State private var draft = ""
+    @State private var pickingPhoto = false
+    @State private var pickingFile = false
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var pictureProblem = false
 
     private var blocks: [MarkdownBlock] { MarkdownDocument.blocks(of: text) }
     private var isCSV: Bool { (path as NSString).pathExtension.lowercased() == "csv" }
@@ -227,6 +233,33 @@ struct VaultNoteEditor: View {
             onOpenLink(name)
             return .handled
         })
+        .photosPicker(isPresented: $pickingPhoto, selection: $pickedPhoto, matching: .images)
+        .onChange(of: pickedPhoto) { _, item in
+            guard let item else { return }
+            pickedPhoto = nil
+            Task { @MainActor in
+                let data = try? await item.loadTransferable(type: Data.self)
+                addPicture(data)
+            }
+        }
+        .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.image]) { result in
+            guard case .success(let file) = result else { return }
+            let accessing = file.startAccessingSecurityScopedResource()
+            defer { if accessing { file.stopAccessingSecurityScopedResource() } }
+            addPicture(try? Data(contentsOf: file), named: file.deletingPathExtension().lastPathComponent)
+        }
+        .alert("That picture couldn't be added", isPresented: $pictureProblem) {
+            Button("OK", role: .cancel) {}
+        }
+    }
+
+    /// Keeps a picture in the vault and puts it into the note, as Obsidian writes it.
+    private func addPicture(_ data: Data?, named name: String? = nil) {
+        guard let data, let path = store.addPicture(data, named: name) else {
+            pictureProblem = true
+            return
+        }
+        add("![[\((path as NSString).lastPathComponent)]]", thenEdit: false)
     }
 
     /// The note as it is saved: without the invisible mark that holds an empty new paragraph open.
@@ -294,6 +327,10 @@ struct VaultNoteEditor: View {
                 Divider().frame(height: 20).padding(.horizontal, 4)
                 barButton("link", "Link") { controller.isActive ? controller.wrap("[", "](https://)") : add("[text](https://)") }
                 barButton("link.badge.plus", "Link to a Note") { controller.isActive ? controller.wrap("[[", "]]") : add("[[Note name]]") }
+                Menu {
+                    Button { pickingPhoto = true } label: { Label("Photo Library", systemImage: "photo.on.rectangle") }
+                    Button { pickingFile = true } label: { Label("Choose a File…", systemImage: "folder") }
+                } label: { barLabel("photo", "Picture") }
                 barButton("tablecells", "Table") { add(MarkdownTable(columns: 3, rows: 2).markdown, thenEdit: false) }
                 Menu {
                     ForEach(["note", "tip", "info", "warning", "question", "quote"], id: \.self) { kind in
@@ -358,7 +395,7 @@ struct VaultNoteEditor: View {
                                     .background(Vault.accentSoft, in: RoundedRectangle(cornerRadius: 8))
                                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Vault.accent, lineWidth: 1.5))
                             } else {
-                                VaultBlockView(block: block, onEdit: { edit(block) }, onReplace: { replace(block, with: $0) })
+                                VaultBlockView(block: block, notePath: path, onEdit: { edit(block) }, onReplace: { replace(block, with: $0) })
                             }
                         }
                         .id(block.id)
@@ -413,6 +450,8 @@ struct VaultNoteEditor: View {
 
 struct VaultBlockView: View {
     let block: MarkdownBlock
+    /// The note the block is in, which is where its pictures are looked for from.
+    var notePath = ""
     var onEdit: () -> Void
     var onReplace: (String) -> Void
 
@@ -484,7 +523,21 @@ struct VaultBlockView: View {
                 .font(.system(size: [30, 25, 21, 18, 16, 15][min(level, 6) - 1], weight: .bold))
                 .padding(.top, level <= 2 ? 8 : 2)
         case .paragraph:
-            Text(VaultInline.styled(block.raw.replacingOccurrences(of: "\u{200B}", with: ""))).lineSpacing(3)
+            let raw = block.raw.replacingOccurrences(of: "\u{200B}", with: "")
+            if VaultEmbed.hasImage(raw) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(VaultEmbed.pieces(of: raw).enumerated()), id: \.offset) { _, piece in
+                        switch piece {
+                        case .text(let text):
+                            Text(VaultInline.styled(text)).lineSpacing(3)
+                        case .image(let target, let alt, let width):
+                            VaultPictureView(target: target, alt: alt, width: width, notePath: notePath)
+                        }
+                    }
+                }
+            } else {
+                Text(VaultInline.styled(raw)).lineSpacing(3)
+            }
         case .quote:
             Text(VaultInline.styled(MarkdownDocument.quoteBody(block.raw, isCallout: false)))
                 .foregroundStyle(.secondary)
@@ -537,6 +590,56 @@ struct VaultBlockView: View {
         case "example": return "list.bullet.rectangle"
         default: return "pencil.circle"
         }
+    }
+}
+
+// MARK: - A picture in a note
+
+struct VaultPictureView: View {
+    /// A file in the vault ("cat.png", "Attachments/cat.png") or a web address.
+    let target: String
+    var alt = ""
+    /// The width the note asks for, as in `![[cat.png|300]]`.
+    var width: Int?
+    var notePath = ""
+    /// How wide a picture may be when the note doesn't say.
+    var widest: CGFloat = 640
+
+    @ObservedObject private var store = VaultStore.shared
+
+    var body: some View {
+        if VaultEmbed.isWebAddress(target), let address = URL(string: target) {
+            AsyncImage(url: address) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFit()
+                } else if phase.error != nil {
+                    missing("This picture couldn't be loaded")
+                } else {
+                    ProgressView().frame(width: 120, height: 80)
+                }
+            }
+            .frame(maxWidth: width.map { CGFloat($0) } ?? widest, alignment: .leading)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .accessibilityLabel(alt.isEmpty ? "Picture" : alt)
+        } else if let path = store.attachment(target, from: notePath), let image = store.picture(at: path) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                // A small picture stays its own size instead of being blown up.
+                .frame(maxWidth: width.map { CGFloat($0) } ?? min(image.size.width, widest), alignment: .leading)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .accessibilityLabel(alt.isEmpty ? Vault.title(of: path) : alt)
+        } else {
+            missing("\(target) isn't in the vault")
+        }
+    }
+
+    private func missing(_ why: String) -> some View {
+        Label(why, systemImage: "photo")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
